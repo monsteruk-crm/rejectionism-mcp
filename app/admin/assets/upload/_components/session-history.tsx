@@ -76,13 +76,22 @@ export function AdminSessionHistory({
                         </Link>
                       )}
                       {canResume && (
-                        <form onSubmit={async (e) => {
-    e.preventDefault(); // Prevent default form submission behavior
-    if (confirm("Are you sure you want to cancel this upload session?")) {
-      await cancelAdminUploadSessionAction(null);
-      router.push("/admin/assets/upload");
-    }
-  }}
+                        <form
+                          onSubmit={async (event) => {
+                            event.preventDefault();
+                            if (!window.confirm("Are you sure you want to cancel this upload session?")) {
+                              return;
+                            }
+
+                            const result = await cancelAdminUploadSessionAction(
+                              null,
+                              new FormData(event.currentTarget),
+                            );
+                            if (result.ok) {
+                              router.push("/admin/assets/upload");
+                            }
+                          }}
+                        >
                           <input type="hidden" name="id" value={s.id} />
                           <button
                             type="submit"
