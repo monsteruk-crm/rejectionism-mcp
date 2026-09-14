@@ -4,6 +4,7 @@ import Link from "next/link";
 import { cancelAdminUploadSessionAction } from "../actions";
 import { StatusBadge } from "@/app/admin/_components/badge";
 import type { AdminUploadSessionDto } from "@/lib/campaign/admin-upload-sessions";
+import { useRouter } from "next/navigation";
 
 export function AdminSessionHistory({
   sessions,
@@ -12,6 +13,7 @@ export function AdminSessionHistory({
   sessions: AdminUploadSessionDto[];
   currentRequestId?: string;
 }) {
+  const router = useRouter();
   if (sessions.length === 0) {
     return null;
   }
@@ -74,14 +76,13 @@ export function AdminSessionHistory({
                         </Link>
                       )}
                       {canResume && (
-                        <form
-                          action={async (formData) => {
-                            if (confirm("Are you sure you want to cancel this upload session?")) {
-                              await cancelAdminUploadSessionAction(null, formData);
-                              window.location.href = "/admin/assets/upload";
-                            }
-                          }}
-                        >
+                        <form onSubmit={async (e) => {
+    e.preventDefault(); // Prevent default form submission behavior
+    if (confirm("Are you sure you want to cancel this upload session?")) {
+      await cancelAdminUploadSessionAction(null);
+      router.push("/admin/assets/upload");
+    }
+  }}
                           <input type="hidden" name="id" value={s.id} />
                           <button
                             type="submit"
