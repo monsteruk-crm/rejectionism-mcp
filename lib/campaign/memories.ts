@@ -49,18 +49,11 @@ export type {
   RecalledMemoryDto,
 };
 import { computeMemoryContentHash, normalizeMemoryKey } from "./memory-hash";
-import {
-  type CampaignEntityType,
-  type EntityRef,
-  type TagDto,
-} from "./tag-schemas";
+import { type CampaignEntityType, type EntityRef, type TagDto } from "./tag-schemas";
 import type { MutationSource } from "./schemas";
-import {
-  MemoryTxError,
-  linkEntitiesTx,
-  tagEntityTx,
-} from "./tag-link-tx";
-import { buildMemoryScanner, scanMemoryCandidates } from "./memory-query";
+import { MemoryTxError, linkEntitiesTx, tagEntityTx } from "./tag-link-tx";
+import { escapeLikePattern } from "./search";
+import { scanMemoryCandidates } from "./memory-query";
 import {
   type MemoryCandidate,
   type RankedMemory,
@@ -137,9 +130,16 @@ async function loadMemoryOrThrowNull(
   return tx.campaignMemory.findUnique({ where: { id } });
 }
 
-function mapTxErrorToServiceFailure(error: MemoryTxError, entity?: EntityRef): ServiceResult<never> {
+function mapTxErrorToServiceFailure(
+  error: MemoryTxError,
+  entity?: EntityRef,
+): ServiceResult<never> {
   if (error.code === "ENTITY_NOT_FOUND") return fail("NOT_FOUND", error.message);
-  if (error.code === "SELF_RELATION" || error.code === "INVALID_USES_ASSET_TARGET" || error.code === "INVALID_TAG_SLUG") {
+  if (
+    error.code === "SELF_RELATION" ||
+    error.code === "INVALID_USES_ASSET_TARGET" ||
+    error.code === "INVALID_TAG_SLUG"
+  ) {
     return fail("VALIDATION_ERROR", error.message);
   }
   if (error.code === "RELATION_NOTE_CONFLICT") {
@@ -148,7 +148,9 @@ function mapTxErrorToServiceFailure(error: MemoryTxError, entity?: EntityRef): S
   return fail("INTERNAL_ERROR", "Tag or relation validation failed inside the memory transaction.");
 }
 
-function prismaUniqueTargetFromError(error: Prisma.PrismaClientKnownRequestError): string | undefined {
+function prismaUniqueTargetFromError(
+  error: Prisma.PrismaClientKnownRequestError,
+): string | undefined {
   if (error.meta && typeof error.meta === "object" && "target" in error.meta) {
     const target = (error.meta as { target?: unknown }).target;
     if (typeof target === "string") return target;
@@ -224,13 +226,13 @@ export async function rememberMemory(
             await tagEntityTx({ tx, entity: memoryRef, tagDisplay: tagName, source });
           }
           for (const rel of input.relationships) {
-            const from: EntityRef = rel.direction === "outgoing"
-              ? memoryRef
-              : rel.entity;
-            const to: EntityRef = rel.direction === "outgoing"
-              ? rel.entity
-              : memoryRef;
-            await linkEntitiesTx({ tx, input: { from, to, relationType: rel.relationType, notes: rel.notes ?? null }, source });
+            const from: EntityRef = rel.direction === "outgoing" ? memoryRef : rel.entity;
+            const to: EntityRef = rel.direction === "outgoing" ? rel.entity : memoryRef;
+            await linkEntitiesTx({
+              tx,
+              input: { from, to, relationType: rel.relationType, notes: rel.notes ?? null },
+              source,
+            });
           }
         } catch (txErr) {
           if (txErr instanceof MemoryTxError) throw txErr;
@@ -268,7 +270,10 @@ export async function rememberMemory(
         if (error.code === "P2002") {
           const target = prismaUniqueTargetFromError(error) ?? "";
           if (target === "CampaignMemory_key_key" || target === "CampaignMemory_supersedesId_key") {
-            return fail("VERSION_CONFLICT", "The memory key or supersession target changed concurrently; reread and retry.");
+            return fail(
+              "VERSION_CONFLICT",
+              "The memory key or supersession target changed concurrently; reread and retry.",
+            );
           }
           if (target === "CampaignMemory_active_content_hash_key") {
             continue;
@@ -282,7 +287,10 @@ export async function rememberMemory(
       return handleServiceError(error);
     }
   }
-  return fail("VERSION_CONFLICT", "Memory creation could not converge after repeated uniqueness conflicts. Reread and retry.");
+  return fail(
+    "VERSION_CONFLICT",
+    "Memory creation could not converge after repeated uniqueness conflicts. Reread and retry.",
+  );
 }
 
 function computeNextActions(
@@ -324,11 +332,12 @@ export async function updateMemory(
   const requestNow = new Date();
   const trimmedTitle = input.changes.title?.trim();
   const trimmedContent = input.changes.content?.trim();
-  const normalizedKey = input.changes.key === undefined
-    ? undefined
-    : input.changes.key === null
-      ? null
-      : normalizeMemoryKey(input.changes.key);
+  const normalizedKey =
+    input.changes.key === undefined
+      ? undefined
+      : input.changes.key === null
+        ? null
+        : normalizeMemoryKey(input.changes.key);
 
   for (let attempt = 0; attempt < MEMORY_MAX_ATTEMPTS; attempt += 1) {
     try {
@@ -351,17 +360,18 @@ export async function updateMemory(
         const nextConfidence = input.changes.confidence ?? existing.confidence;
         const nextPinned = input.changes.pinned ?? existing.pinned;
         const nextKey = normalizedKey === undefined ? existing.key : normalizedKey;
-        const nextSourceLabel = input.changes.sourceLabel === undefined
-          ? existing.sourceLabel
-          : input.changes.sourceLabel;
-        const nextSourceUrl = input.changes.sourceUrl === undefined
-          ? existing.sourceUrl
-          : input.changes.sourceUrl;
-        const nextExpiresAt = input.changes.expiresAt === undefined
-          ? existing.expiresAt
-          : input.changes.expiresAt === null
-            ? null
-            : new Date(input.changes.expiresAt);
+        const nextSourceLabel =
+          input.changes.sourceLabel === undefined
+            ? existing.sourceLabel
+            : input.changes.sourceLabel;
+        const nextSourceUrl =
+          input.changes.sourceUrl === undefined ? existing.sourceUrl : input.changes.sourceUrl;
+        const nextExpiresAt =
+          input.changes.expiresAt === undefined
+            ? existing.expiresAt
+            : input.changes.expiresAt === null
+              ? null
+              : new Date(input.changes.expiresAt);
 
         if (nextKey !== null) {
           const other = await tx.campaignMemory.findFirst({
@@ -437,7 +447,9 @@ export async function updateMemory(
             entityType: "CAMPAIGN_MEMORY",
             entityId: after.id,
             action: after.pinned ? "MEMORY_PINNED" : "MEMORY_UNPINNED",
-            summary: after.pinned ? `Pinned memory: ${after.title}` : `Unpinned memory: ${after.title}`,
+            summary: after.pinned
+              ? `Pinned memory: ${after.title}`
+              : `Unpinned memory: ${after.title}`,
             source,
             metadata: { memoryId: after.id, version: after.version },
           });
@@ -452,11 +464,17 @@ export async function updateMemory(
       });
     } catch (error) {
       if (error instanceof Error) {
-        if (error.message === "NOT_FOUND") return fail("NOT_FOUND", `Memory ${input.id} not found.`);
-        if (error.message === "NOT_ACTIVE") return fail("VALIDATION_ERROR", "Only ACTIVE memories can be updated.");
-        if (error.message === "VERSION_CONFLICT") return fail("VERSION_CONFLICT", "Memory version changed; reread and retry.");
+        if (error.message === "NOT_FOUND")
+          return fail("NOT_FOUND", `Memory ${input.id} not found.`);
+        if (error.message === "NOT_ACTIVE")
+          return fail("VALIDATION_ERROR", "Only ACTIVE memories can be updated.");
+        if (error.message === "VERSION_CONFLICT")
+          return fail("VERSION_CONFLICT", "Memory version changed; reread and retry.");
         if (error.message === "KEY_OWNED" || error.message === "HASH_OWNED") {
-          return fail("ALREADY_EXISTS", `The memory's key or content already belongs to another row.`);
+          return fail(
+            "ALREADY_EXISTS",
+            `The memory's key or content already belongs to another row.`,
+          );
         }
       }
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -466,7 +484,10 @@ export async function updateMemory(
       return handleServiceError(error);
     }
   }
-  return fail("VERSION_CONFLICT", "Memory update could not converge after repeated contention. Reread and retry.");
+  return fail(
+    "VERSION_CONFLICT",
+    "Memory update could not converge after repeated contention. Reread and retry.",
+  );
 }
 
 function listChangedFields(
@@ -483,7 +504,8 @@ function listChangedFields(
   if (before.pinned !== after.pinned) fields.push("pinned");
   if (before.sourceLabel !== after.sourceLabel) fields.push("sourceLabel");
   if (before.sourceUrl !== after.sourceUrl) fields.push("sourceUrl");
-  if ((before.expiresAt?.getTime() ?? null) !== (after.expiresAt?.getTime() ?? null)) fields.push("expiresAt");
+  if ((before.expiresAt?.getTime() ?? null) !== (after.expiresAt?.getTime() ?? null))
+    fields.push("expiresAt");
   return fields;
 }
 
@@ -527,7 +549,11 @@ export async function archiveMemory(
           action: "MEMORY_ARCHIVED",
           summary: `Archived memory: ${after.title}`,
           source,
-          metadata: { memoryId: after.id, previousVersion: existing.version, newVersion: after.version },
+          metadata: {
+            memoryId: after.id,
+            previousVersion: existing.version,
+            newVersion: after.version,
+          },
         });
         return { memory: after, changed: true };
       }, SUPERSESSION_TRANSACTION_OPTIONS);
@@ -539,11 +565,13 @@ export async function archiveMemory(
       });
     } catch (error) {
       if (error instanceof Error) {
-        if (error.message === "NOT_FOUND") return fail("NOT_FOUND", `Memory ${input.id} not found.`);
+        if (error.message === "NOT_FOUND")
+          return fail("NOT_FOUND", `Memory ${input.id} not found.`);
         if (error.message === "SUPERSEDED") {
           return fail("VALIDATION_ERROR", "SUPERSEDED memories cannot be archived again.");
         }
-        if (error.message === "VERSION_CONFLICT") return fail("VERSION_CONFLICT", "Memory version changed; reread and retry.");
+        if (error.message === "VERSION_CONFLICT")
+          return fail("VERSION_CONFLICT", "Memory version changed; reread and retry.");
       }
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === "P2034") continue;
@@ -566,12 +594,17 @@ export async function supersedeMemory(
   if (!parsed.success) return handleServiceError(parsed.error);
   const input: SupersedeMemoryInput = parsed.data;
   const requestNow = new Date();
-  const newKeyNormalized = input.newMemory.key === undefined || input.newMemory.key === null
-    ? null
-    : normalizeMemoryKey(input.newMemory.key);
+  const newKeyNormalized =
+    input.newMemory.key === undefined || input.newMemory.key === null
+      ? null
+      : normalizeMemoryKey(input.newMemory.key);
   const forcedSourceType: "HUMAN" | "MCP" | "ADMIN" | "IMPORT" | "SYSTEM" =
     source === "mcp" ? "MCP" : source === "system" ? "SYSTEM" : "ADMIN";
-  const newHash = computeMemoryContentHash(input.newMemory.category, input.newMemory.title, input.newMemory.content);
+  const newHash = computeMemoryContentHash(
+    input.newMemory.category,
+    input.newMemory.title,
+    input.newMemory.content,
+  );
 
   for (let attempt = 0; attempt < MEMORY_MAX_ATTEMPTS; attempt += 1) {
     try {
@@ -704,7 +737,11 @@ export async function supersedeMemory(
             const key = `${from.entityType}:${from.entityId}>${to.entityType}:${to.entityId}:${rel.relationType}`;
             if (edgeSeen.has(key)) continue;
             try {
-              await linkEntitiesTx({ tx, input: { from, to, relationType: rel.relationType, notes: rel.notes ?? null }, source });
+              await linkEntitiesTx({
+                tx,
+                input: { from, to, relationType: rel.relationType, notes: rel.notes ?? null },
+                source,
+              });
             } catch (err) {
               if (err instanceof MemoryTxError && err.code === "RELATION_NOTE_CONFLICT") throw err;
               throw err;
@@ -771,7 +808,8 @@ export async function supersedeMemory(
         return mapTxErrorToServiceFailure(error);
       }
       if (error instanceof Error) {
-        if (error.message === "NOT_FOUND") return fail("NOT_FOUND", `Memory ${input.supersedesId} not found.`);
+        if (error.message === "NOT_FOUND")
+          return fail("NOT_FOUND", `Memory ${input.supersedesId} not found.`);
         if (error.message === "INVALID_PREDECESSOR_STATUS") {
           return fail("VALIDATION_ERROR", "Predecessor must be ACTIVE or ARCHIVED.");
         }
@@ -779,13 +817,22 @@ export async function supersedeMemory(
           return fail("VERSION_CONFLICT", "This memory already has a successor.");
         }
         if (error.message === "KEY_NOT_INHERITED") {
-          return fail("VALIDATION_ERROR", "The new memory's key must match the predecessor's key or be omitted to inherit it.");
+          return fail(
+            "VALIDATION_ERROR",
+            "The new memory's key must match the predecessor's key or be omitted to inherit it.",
+          );
         }
         if (error.message === "KEY_OWNED" || error.message === "HASH_OWNED") {
-          return fail("ALREADY_EXISTS", "New memory's key/content is already owned by another row.");
+          return fail(
+            "ALREADY_EXISTS",
+            "New memory's key/content is already owned by another row.",
+          );
         }
         if (error.message === "IDENTICAL_CONTENT") {
-          return fail("VALIDATION_ERROR", "Supersede with identical content: update metadata instead.");
+          return fail(
+            "VALIDATION_ERROR",
+            "Supersede with identical content: update metadata instead.",
+          );
         }
         if (error.message === "VERSION_CONFLICT") {
           return fail("VERSION_CONFLICT", "Predecessor version changed; reread and retry.");
@@ -801,15 +848,14 @@ export async function supersedeMemory(
   return fail("VERSION_CONFLICT", "Supersede could not converge after repeated contention.");
 }
 
-function toMemoryEntityRef(
-  entityType: string,
-  entityId: string,
-  predecessorId: string,
-): EntityRef {
+function toMemoryEntityRef(entityType: string, entityId: string, predecessorId: string): EntityRef {
   if (entityType === "CAMPAIGN_MEMORY" && entityId === predecessorId) {
     return { entityType: "CAMPAIGN_MEMORY", entityId: "__placeholder__" };
   }
-  if ((entityType as CampaignEntityType) && VALID_MEMORY_ENDPOINTS.has(entityType as CampaignEntityType)) {
+  if (
+    (entityType as CampaignEntityType) &&
+    VALID_MEMORY_ENDPOINTS.has(entityType as CampaignEntityType)
+  ) {
     return { entityType: entityType as CampaignEntityType, entityId };
   }
   throw new Error("RELATION_ENDPOINT_OUT_OF_SCOPE");
@@ -902,7 +948,8 @@ export async function getMemory(
         id: row.id,
         from,
         to,
-        direction: row.fromEntityId === resolved!.id ? ("outgoing" as const) : ("incoming" as const),
+        direction:
+          row.fromEntityId === resolved!.id ? ("outgoing" as const) : ("incoming" as const),
         relationType: row.relationType,
         notes: row.notes ?? null,
         createdAt: row.createdAt.toISOString(),
@@ -918,7 +965,28 @@ export async function getMemory(
       : null;
     const successor = await prisma.campaignMemory.findFirst({
       where: { supersedesId: resolved.id },
-      select: { id: true, title: true, key: true, category: true, status: true, importance: true, confidence: true, pinned: true, contentHash: true, sourceType: true, sourceLabel: true, sourceUrl: true, version: true, expiresAt: true, createdAt: true, updatedAt: true, accessCount: true, lastAccessedAt: true, supersedesId: true, content: true },
+      select: {
+        id: true,
+        title: true,
+        key: true,
+        category: true,
+        status: true,
+        importance: true,
+        confidence: true,
+        pinned: true,
+        contentHash: true,
+        sourceType: true,
+        sourceLabel: true,
+        sourceUrl: true,
+        version: true,
+        expiresAt: true,
+        createdAt: true,
+        updatedAt: true,
+        accessCount: true,
+        lastAccessedAt: true,
+        supersedesId: true,
+        content: true,
+      },
     });
 
     const summary = (record: typeof resolved): import("./memory-schemas").MemorySummaryDto => {
@@ -993,14 +1061,16 @@ export async function listMemories(
     if (statusFilter) where.status = statusFilter;
     if (input.pinned !== undefined) where.pinned = input.pinned;
     if (input.minImportance !== undefined) where.importance = { gte: input.minImportance };
-    if (input.includeExpired) {
-      where.OR = [
-        { expiresAt: null },
-        { expiresAt: { gt: requestNow } },
-        ...(input.expiredOnly ? [{ expiresAt: { lte: requestNow } }] : []),
-      ];
-    } else {
+    if (input.expiredOnly) {
+      where.expiresAt = { lte: requestNow };
+    } else if (!input.includeExpired) {
       where.OR = [{ expiresAt: null }, { expiresAt: { gt: requestNow } }];
+    }
+    if (input.search) {
+      const match = { contains: escapeLikePattern(input.search), mode: "insensitive" as const };
+      where.AND = [
+        { OR: [{ title: match }, { content: match }, { key: match }, { sourceLabel: match }] },
+      ];
     }
     if (input.tag) {
       // Tag filtering requires joining EntityTag with Tag. Use raw SQL.
@@ -1021,27 +1091,25 @@ export async function listMemories(
     let total = 0;
 
     if (input.sort === "RELEVANCE") {
-      // RELEVANCE requires non-empty search; do relevance ranking over the
-      // filtered rows via the scanner; preserve exact totals and pagination.
-      const queryText = (input.search ?? "").trim();
-      const prepared = prepareRecallQuery(queryText, undefined, undefined);
-      const candidates = await scanMemoryCandidates({
-        prisma,
-        where: {
-          ...where,
-          OR: [
-            { title: { contains: queryText, mode: "insensitive" } },
-            { content: { contains: queryText, mode: "insensitive" } },
-            { key: { contains: queryText, mode: "insensitive" } },
-            { sourceLabel: { contains: queryText, mode: "insensitive" } },
-          ],
-        } as Prisma.CampaignMemoryWhereInput,
-      });
-      const totalCandidates = candidates.length;
-      const ranked = rankMemoryCandidates(candidates, prepared, { includePinned: false, limit: input.limit + input.offset }, requestNow);
-      const sliced = ranked.slice(input.offset, input.offset + input.limit);
-      rows = await loadMemoryRowsById(prisma, sliced.map((s) => s.candidate.id));
-      total = totalCandidates;
+      const prepared = prepareRecallQuery(input.search ?? "", undefined, undefined);
+      ({ rows, total } = await prisma.$transaction(
+        async (tx) => {
+          const candidates = await scanMemoryCandidates({ prisma: tx, where });
+          const ranked = rankMemoryCandidates(
+            candidates,
+            prepared,
+            {
+              includePinned: false,
+              includeAllCandidates: true,
+              limit: input.limit + input.offset,
+            },
+            requestNow,
+          );
+          const ids = ranked.slice(input.offset).map((row) => row.candidate.id);
+          return { rows: await loadMemoryRowsById(tx, ids), total: candidates.length };
+        },
+        { isolationLevel: "RepeatableRead", maxWait: 15000, timeout: 60000 },
+      ));
     } else {
       const orderBy: Prisma.CampaignMemoryOrderByWithRelationInput[] = [];
       if (input.sort === "UPDATED_DESC") {
@@ -1049,7 +1117,11 @@ export async function listMemories(
       } else if (input.sort === "IMPORTANCE_DESC") {
         orderBy.push({ importance: "desc" }, { updatedAt: "desc" }, { id: "asc" });
       } else if (input.sort === "ACCESSED_DESC") {
-        orderBy.push({ lastAccessedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }, { id: "asc" });
+        orderBy.push(
+          { lastAccessedAt: { sort: "desc", nulls: "last" } },
+          { updatedAt: "desc" },
+          { id: "asc" },
+        );
       } else if (input.sort === "CREATED_ASC") {
         orderBy.push({ createdAt: "asc" }, { id: "asc" });
       }
@@ -1066,7 +1138,10 @@ export async function listMemories(
       total = totalCount;
     }
 
-    const tagSlugsByMemory = await collectTagSlugsForMemoryIds(prisma, rows.map((r) => r.id));
+    const tagSlugsByMemory = await collectTagSlugsForMemoryIds(
+      prisma,
+      rows.map((r) => r.id),
+    );
     const items = rows.map((row) => {
       const summary = summarizeMemory(row, requestNow);
       const slugs = tagSlugsByMemory.get(row.id) ?? [];
@@ -1080,11 +1155,16 @@ export async function listMemories(
 }
 
 async function loadMemoryRowsById(
-  prisma: ReturnType<typeof getPrisma>,
+  prisma: Prisma.TransactionClient,
   ids: string[],
 ): Promise<Prisma.CampaignMemoryGetPayload<Record<never, never>>[]> {
   if (ids.length === 0) return [];
-  return prisma.campaignMemory.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" } });
+  const rows = await prisma.campaignMemory.findMany({ where: { id: { in: ids } } });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
 }
 
 async function collectTagSlugsForMemoryIds(
@@ -1172,10 +1252,15 @@ export async function recallMemories(
       baseFilter.category = { in: input.categories };
     }
     const candidates = await scanMemoryCandidates({ prisma, where: baseFilter });
-    const ranked = rankMemoryCandidates(candidates, prepared, {
-      includePinned: input.includePinned,
-      limit: input.limit,
-    }, requestNow);
+    const ranked = rankMemoryCandidates(
+      candidates,
+      prepared,
+      {
+        includePinned: input.includePinned,
+        limit: input.limit,
+      },
+      requestNow,
+    );
 
     const ids = ranked.map((r) => r.candidate.id);
     const rows = await loadMemoryRowsById(prisma, ids);
@@ -1194,7 +1279,8 @@ export async function recallMemories(
         contentTruncated: truncated.truncated,
         category: memoryRow.category as import("./memory-schemas").RecalledMemoryDto["category"],
         status: memoryRow.status,
-        isExpired: (memoryRow.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY) <= requestNow.getTime(),
+        isExpired:
+          (memoryRow.expiresAt?.getTime() ?? Number.POSITIVE_INFINITY) <= requestNow.getTime(),
         importance: memoryRow.importance,
         confidence: memoryRow.confidence,
         pinned: memoryRow.pinned,

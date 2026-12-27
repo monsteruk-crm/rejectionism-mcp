@@ -5,12 +5,17 @@ import Link from "next/link";
 import { createCanonEntryAction, updateCanonEntryAction } from "@/app/admin/actions";
 import { FormFeedback } from "../form-feedback";
 import { FieldError } from "../field-error";
+import { useVersionedEdit } from "../use-versioned-edit";
 import { ConflictReview } from "../conflict-review";
 import type { CanonEntryDto } from "@/lib/campaign/canon";
 
 export function CreateCanonForm() {
-  const [state, formAction, isPending] = useActionState(createCanonEntryAction, null);
   const [key, setKey] = useState(0);
+  return <CreateCanonFormFields key={key} onReset={() => setKey((value) => value + 1)} />;
+}
+
+function CreateCanonFormFields({ onReset }: { onReset: () => void }) {
+  const [state, formAction, isPending] = useActionState(createCanonEntryAction, null);
 
   const createdEntry = state?.ok ? (state.data as { id: string; key: string }) : null;
 
@@ -38,7 +43,7 @@ export function CreateCanonForm() {
             </Link>
             <button
               type="button"
-              onClick={() => setKey((k) => k + 1)}
+              onClick={onReset}
               className="border-2 border-ink bg-cream px-4 py-2 font-heading text-xs font-bold uppercase tracking-wider text-ink hover:bg-paper"
             >
               Create another
@@ -46,9 +51,12 @@ export function CreateCanonForm() {
           </div>
         </div>
       ) : (
-        <form key={key} action={formAction} className="mt-4 space-y-4 text-xs font-sans">
+        <form action={formAction} className="mt-4 space-y-4 text-xs font-sans">
           <div>
-            <label htmlFor="create-canon-key" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-canon-key"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Unique Key *
             </label>
             <input
@@ -60,11 +68,17 @@ export function CreateCanonForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="e.g. movement.slogan"
             />
-            <FieldError id="create-key-error" errors={state && !state.ok ? state.fieldErrors?.key : null} />
+            <FieldError
+              id="create-key-error"
+              errors={state && !state.ok ? state.fieldErrors?.key : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-canon-value" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-canon-value"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Canonical Value *
             </label>
             <textarea
@@ -76,11 +90,17 @@ export function CreateCanonForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="Official wording or fact"
             />
-            <FieldError id="create-value-error" errors={state && !state.ok ? state.fieldErrors?.value : null} />
+            <FieldError
+              id="create-value-error"
+              errors={state && !state.ok ? state.fieldErrors?.value : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-canon-category" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-canon-category"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Category *
             </label>
             <input
@@ -92,11 +112,17 @@ export function CreateCanonForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-heading uppercase text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="e.g. identity, slogans"
             />
-            <FieldError id="create-category-error" errors={state && !state.ok ? state.fieldErrors?.category : null} />
+            <FieldError
+              id="create-category-error"
+              errors={state && !state.ok ? state.fieldErrors?.category : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-canon-notes" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-canon-notes"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Source Notes
             </label>
             <textarea
@@ -107,7 +133,10 @@ export function CreateCanonForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="Context or decision origin"
             />
-            <FieldError id="create-notes-error" errors={state && !state.ok ? state.fieldErrors?.notes : null} />
+            <FieldError
+              id="create-notes-error"
+              errors={state && !state.ok ? state.fieldErrors?.notes : null}
+            />
           </div>
 
           <button
@@ -124,24 +153,25 @@ export function CreateCanonForm() {
 }
 
 export function EditCanonForm({ entry }: { entry: CanonEntryDto }) {
-  const [state, formAction, isPending] = useActionState(updateCanonEntryAction, null);
-  const [expectedVersion, setExpectedVersion] = useState(entry.version);
+  const { state, submit, isPending, conflict, useDraftAgainstVersion } = useVersionedEdit(
+    updateCanonEntryAction,
+    entry.version,
+  );
 
   return (
     <div className="space-y-4">
       <FormFeedback state={state} />
 
-      {state && !state.ok && state.code === "VERSION_CONFLICT" && (
+      {conflict && (
         <ConflictReview
-          currentVersion={expectedVersion + 1}
-          onUseDraftAgainstVersion={(v) => setExpectedVersion(v)}
+          currentVersion={conflict.currentVersion}
+          onUseDraftAgainstVersion={useDraftAgainstVersion}
           onDiscardDraft={() => window.location.reload()}
         />
       )}
 
-      <form action={formAction} className="space-y-4 text-xs font-sans">
+      <form onSubmit={submit} className="space-y-4 text-xs font-sans">
         <input type="hidden" name="id" value={entry.id} />
-        <input type="hidden" name="expectedVersion" value={expectedVersion} />
 
         <div>
           <label className="block font-heading font-bold uppercase text-ink">
@@ -156,7 +186,10 @@ export function EditCanonForm({ entry }: { entry: CanonEntryDto }) {
         </div>
 
         <div>
-          <label htmlFor="edit-canon-value" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-canon-value"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Canonical Value *
           </label>
           <textarea
@@ -168,11 +201,17 @@ export function EditCanonForm({ entry }: { entry: CanonEntryDto }) {
             maxLength={20000}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="edit-value-error" errors={state && !state.ok ? state.fieldErrors?.value : null} />
+          <FieldError
+            id="edit-value-error"
+            errors={state && !state.ok ? state.fieldErrors?.value : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-canon-category" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-canon-category"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Category *
           </label>
           <input
@@ -184,11 +223,17 @@ export function EditCanonForm({ entry }: { entry: CanonEntryDto }) {
             maxLength={200}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 font-heading uppercase text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="edit-category-error" errors={state && !state.ok ? state.fieldErrors?.category : null} />
+          <FieldError
+            id="edit-category-error"
+            errors={state && !state.ok ? state.fieldErrors?.category : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-canon-notes" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-canon-notes"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Source Notes
           </label>
           <textarea
@@ -199,7 +244,10 @@ export function EditCanonForm({ entry }: { entry: CanonEntryDto }) {
             maxLength={20000}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="edit-notes-error" errors={state && !state.ok ? state.fieldErrors?.notes : null} />
+          <FieldError
+            id="edit-notes-error"
+            errors={state && !state.ok ? state.fieldErrors?.notes : null}
+          />
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-4">
@@ -211,7 +259,7 @@ export function EditCanonForm({ entry }: { entry: CanonEntryDto }) {
           </Link>
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || Boolean(conflict)}
             className="border-2 border-ink bg-ink px-6 py-2 font-heading text-xs font-bold uppercase tracking-widest text-cream hover:bg-rejection-red disabled:opacity-50"
           >
             {isPending ? "Saving..." : "Save Changes"}

@@ -5,12 +5,17 @@ import Link from "next/link";
 import { createWebsiteAction, updateWebsiteAction } from "@/app/admin/actions";
 import { FormFeedback } from "../form-feedback";
 import { FieldError } from "../field-error";
+import { useVersionedEdit } from "../use-versioned-edit";
 import { ConflictReview } from "../conflict-review";
 import type { WebsiteDto } from "@/lib/campaign/websites";
 
 export function CreateWebsiteForm() {
-  const [state, formAction, isPending] = useActionState(createWebsiteAction, null);
   const [key, setKey] = useState(0);
+  return <CreateWebsiteFormFields key={key} onReset={() => setKey((value) => value + 1)} />;
+}
+
+function CreateWebsiteFormFields({ onReset }: { onReset: () => void }) {
+  const [state, formAction, isPending] = useActionState(createWebsiteAction, null);
 
   const createdWebsite = state?.ok ? (state.data as { id: string; name: string }) : null;
 
@@ -38,7 +43,7 @@ export function CreateWebsiteForm() {
             </Link>
             <button
               type="button"
-              onClick={() => setKey((k) => k + 1)}
+              onClick={onReset}
               className="border-2 border-ink bg-cream px-4 py-2 font-heading text-xs font-bold uppercase tracking-wider text-ink hover:bg-paper"
             >
               Register another
@@ -46,9 +51,12 @@ export function CreateWebsiteForm() {
           </div>
         </div>
       ) : (
-        <form key={key} action={formAction} className="mt-4 space-y-4 text-xs font-sans">
+        <form action={formAction} className="mt-4 space-y-4 text-xs font-sans">
           <div>
-            <label htmlFor="create-web-name" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-web-name"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Website Name *
             </label>
             <input
@@ -60,11 +68,17 @@ export function CreateWebsiteForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="e.g. Primary Portal"
             />
-            <FieldError id="name-error" errors={state && !state.ok ? state.fieldErrors?.name : null} />
+            <FieldError
+              id="name-error"
+              errors={state && !state.ok ? state.fieldErrors?.name : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-web-domain" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-web-domain"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Domain Name (Immutable) *
             </label>
             <input
@@ -76,11 +90,17 @@ export function CreateWebsiteForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="e.g. rejectionism.com"
             />
-            <FieldError id="domain-error" errors={state && !state.ok ? state.fieldErrors?.domain : null} />
+            <FieldError
+              id="domain-error"
+              errors={state && !state.ok ? state.fieldErrors?.domain : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-web-purpose" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-web-purpose"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Strategic Purpose *
             </label>
             <textarea
@@ -92,11 +112,17 @@ export function CreateWebsiteForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="Operational role within campaign ecosystem"
             />
-            <FieldError id="purpose-error" errors={state && !state.ok ? state.fieldErrors?.purpose : null} />
+            <FieldError
+              id="purpose-error"
+              errors={state && !state.ok ? state.fieldErrors?.purpose : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-web-status" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-web-status"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Status
             </label>
             <select
@@ -115,7 +141,10 @@ export function CreateWebsiteForm() {
           </div>
 
           <div>
-            <label htmlFor="create-web-repo" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-web-repo"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Repository URL
             </label>
             <input
@@ -126,11 +155,17 @@ export function CreateWebsiteForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="https://github.com/org/repo"
             />
-            <FieldError id="repo-error" errors={state && !state.ok ? state.fieldErrors?.repositoryUrl : null} />
+            <FieldError
+              id="repo-error"
+              errors={state && !state.ok ? state.fieldErrors?.repositoryUrl : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-web-deploy" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-web-deploy"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Deployment URL
             </label>
             <input
@@ -141,11 +176,17 @@ export function CreateWebsiteForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="https://rejectionism.com"
             />
-            <FieldError id="deploy-error" errors={state && !state.ok ? state.fieldErrors?.deploymentUrl : null} />
+            <FieldError
+              id="deploy-error"
+              errors={state && !state.ok ? state.fieldErrors?.deploymentUrl : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-web-notes" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-web-notes"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Notes
             </label>
             <textarea
@@ -155,7 +196,10 @@ export function CreateWebsiteForm() {
               maxLength={20000}
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
             />
-            <FieldError id="notes-error" errors={state && !state.ok ? state.fieldErrors?.notes : null} />
+            <FieldError
+              id="notes-error"
+              errors={state && !state.ok ? state.fieldErrors?.notes : null}
+            />
           </div>
 
           <button
@@ -172,24 +216,25 @@ export function CreateWebsiteForm() {
 }
 
 export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
-  const [state, formAction, isPending] = useActionState(updateWebsiteAction, null);
-  const [expectedVersion, setExpectedVersion] = useState(website.version);
+  const { state, submit, isPending, conflict, useDraftAgainstVersion } = useVersionedEdit(
+    updateWebsiteAction,
+    website.version,
+  );
 
   return (
     <div className="space-y-4">
       <FormFeedback state={state} />
 
-      {state && !state.ok && state.code === "VERSION_CONFLICT" && (
+      {conflict && (
         <ConflictReview
-          currentVersion={expectedVersion + 1}
-          onUseDraftAgainstVersion={(v) => setExpectedVersion(v)}
+          currentVersion={conflict.currentVersion}
+          onUseDraftAgainstVersion={useDraftAgainstVersion}
           onDiscardDraft={() => window.location.reload()}
         />
       )}
 
-      <form action={formAction} className="space-y-4 text-xs font-sans">
+      <form onSubmit={submit} className="space-y-4 text-xs font-sans">
         <input type="hidden" name="id" value={website.id} />
-        <input type="hidden" name="expectedVersion" value={expectedVersion} />
 
         <div>
           <label className="block font-heading font-bold uppercase text-ink">
@@ -204,7 +249,10 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
         </div>
 
         <div>
-          <label htmlFor="edit-web-name" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-web-name"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Name *
           </label>
           <input
@@ -216,11 +264,17 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
             maxLength={200}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="name-error" errors={state && !state.ok ? state.fieldErrors?.name : null} />
+          <FieldError
+            id="name-error"
+            errors={state && !state.ok ? state.fieldErrors?.name : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-web-purpose" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-web-purpose"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Strategic Purpose *
           </label>
           <textarea
@@ -232,11 +286,17 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
             maxLength={20000}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="purpose-error" errors={state && !state.ok ? state.fieldErrors?.purpose : null} />
+          <FieldError
+            id="purpose-error"
+            errors={state && !state.ok ? state.fieldErrors?.purpose : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-web-status" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-web-status"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Status
           </label>
           <select
@@ -255,7 +315,10 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
         </div>
 
         <div>
-          <label htmlFor="edit-web-repo" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-web-repo"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Repository URL
           </label>
           <input
@@ -266,11 +329,17 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
             maxLength={2048}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="repo-error" errors={state && !state.ok ? state.fieldErrors?.repositoryUrl : null} />
+          <FieldError
+            id="repo-error"
+            errors={state && !state.ok ? state.fieldErrors?.repositoryUrl : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-web-deploy" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-web-deploy"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Deployment URL
           </label>
           <input
@@ -281,11 +350,17 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
             maxLength={2048}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="deploy-error" errors={state && !state.ok ? state.fieldErrors?.deploymentUrl : null} />
+          <FieldError
+            id="deploy-error"
+            errors={state && !state.ok ? state.fieldErrors?.deploymentUrl : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-web-notes" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-web-notes"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Notes
           </label>
           <textarea
@@ -296,7 +371,10 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
             maxLength={20000}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="notes-error" errors={state && !state.ok ? state.fieldErrors?.notes : null} />
+          <FieldError
+            id="notes-error"
+            errors={state && !state.ok ? state.fieldErrors?.notes : null}
+          />
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-4">
@@ -308,7 +386,7 @@ export function EditWebsiteForm({ website }: { website: WebsiteDto }) {
           </Link>
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || Boolean(conflict)}
             className="border-2 border-ink bg-ink px-6 py-2 font-heading text-xs font-bold uppercase tracking-widest text-cream hover:bg-rejection-red disabled:opacity-50"
           >
             {isPending ? "Saving..." : "Save Changes"}

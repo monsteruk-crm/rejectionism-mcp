@@ -96,11 +96,12 @@ export function prepareMemoryQuery(raw: string): PreparedMemoryQuery {
     if (!tokensAll.includes(run)) tokensAll.push(run);
     if (tokensAll.length > MEMORY_QUERY_TOKEN_LIMIT) break;
   }
-  const truncated = runs.filter((r) => {
-    if (r.length < MEMORY_QUERY_MIN_TOKEN_LEN) return false;
-    if (STOP_WORDS.has(r)) return false;
-    return true;
-  }).length > MEMORY_QUERY_TOKEN_LIMIT;
+  const truncated =
+    runs.filter((r) => {
+      if (r.length < MEMORY_QUERY_MIN_TOKEN_LEN) return false;
+      if (STOP_WORDS.has(r)) return false;
+      return true;
+    }).length > MEMORY_QUERY_TOKEN_LIMIT;
   // Safe: only reserve first 16 meaningful tokens.
   const tokens = tokensAll.slice(0, MEMORY_QUERY_TOKEN_LIMIT);
 
@@ -392,7 +393,7 @@ export interface RankedMemory extends ScoredMemory {
 export function rankMemoryCandidates(
   candidates: MemoryCandidate[],
   query: PreparedRecallQuery,
-  options: { includePinned: boolean; limit: number },
+  options: { includePinned: boolean; limit: number; includeAllCandidates?: boolean },
   requestNow: Date,
 ): RankedMemory[] {
   const AMBIENT_PIN_LIMIT = 3;
@@ -400,12 +401,14 @@ export function rankMemoryCandidates(
     ...computeMemoryScore(candidate, query, requestNow, { includePinned: options.includePinned }),
   }));
 
-  const normals = scored.filter(hasMatchingSignal).sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    const t = b.candidate.updatedAt.getTime() - a.candidate.updatedAt.getTime();
-    if (t !== 0) return t;
-    return stableCompareStrings(a.candidate.id, b.candidate.id);
-  });
+  const normals = scored
+    .filter((row) => options.includeAllCandidates || hasMatchingSignal(row))
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const t = b.candidate.updatedAt.getTime() - a.candidate.updatedAt.getTime();
+      if (t !== 0) return t;
+      return stableCompareStrings(a.candidate.id, b.candidate.id);
+    });
 
   const result: RankedMemory[] = [];
   for (const s of normals.slice(0, options.limit)) {
@@ -423,7 +426,7 @@ export function rankMemoryCandidates(
     });
     let taken = 0;
     for (const s of ambientSorted) {
-      if (taken >= AMBIENT_PIN_LIMIT) break;
+      if (taken >= Math.min(AMBIENT_PIN_LIMIT, capacityLeft)) break;
       if (!s.candidate.pinned) continue;
       const reasons = [...s.breakdown.reasons, "ambient_pinned"];
       result.push({
@@ -444,7 +447,10 @@ export function excerptMemoryContent(content: string, maxLength = 240): string {
   return `${collapsed.slice(0, maxLength - 3)}...`;
 }
 
-export function truncateMemoryContent(content: string, maxLength = 2000): {
+export function truncateMemoryContent(
+  content: string,
+  maxLength = 2000,
+): {
   text: string;
   truncated: boolean;
 } {

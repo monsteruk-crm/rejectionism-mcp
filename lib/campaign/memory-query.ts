@@ -44,26 +44,10 @@ export function buildMemoryScanner(options: ScanMemoryOptions): BatchScanner {
   return {
     async next() {
       if (exhausted) return [];
-      const where: Prisma.CampaignMemoryWhereInput = { ...options.where };
-      if (lastSeenId !== undefined) {
-        const existingIdFilter = where.id;
-        const idGt: Prisma.CampaignMemoryWhereInput = { id: { gt: lastSeenId } };
-        if (existingIdFilter !== undefined) {
-          // Compound with keyset cursor via top-level AND; spread the existing
-          // identifier constraint alongside the greater-than cursor.
-          delete where.id;
-          const idEquals: Prisma.CampaignMemoryWhereInput = { id: existingIdFilter as Prisma.StringFilter<"CampaignMemory"> };
-          const existingAnd = options.where.AND;
-          if (existingAnd) {
-            const arr = Array.isArray(existingAnd) ? existingAnd : [existingAnd];
-            options.where.AND = [...arr, { AND: [idEquals, idGt] }];
-          } else {
-            options.where.AND = [{ AND: [idEquals, idGt] }];
-          }
-        } else {
-          where.id = { gt: lastSeenId };
-        }
-      }
+      const where: Prisma.CampaignMemoryWhereInput =
+        lastSeenId === undefined
+          ? options.where
+          : { AND: [options.where, { id: { gt: lastSeenId } }] };
       const rows: Prisma.CampaignMemoryGetPayload<Record<never, never>>[] = await (
         options.prisma as PrismaClient
       ).campaignMemory.findMany({
@@ -109,9 +93,7 @@ export interface ScanMemoryCandidatesResult {
  * queries per ID batch; the caller's transaction (if any) is the outer
  * transaction context.
  */
-export async function scanMemoryCandidates(
-  options: ScanMemoryOptions,
-): Promise<MemoryCandidate[]> {
+export async function scanMemoryCandidates(options: ScanMemoryOptions): Promise<MemoryCandidate[]> {
   const result = await scanMemoryCandidatesWithMeta(options);
   return result.candidates;
 }
@@ -150,7 +132,13 @@ export async function scanMemoryCandidatesWithMeta(
           { toEntityType: "CAMPAIGN_MEMORY", toEntityId: { in: ids } },
         ],
       },
-      select: { id: true, fromEntityType: true, fromEntityId: true, toEntityType: true, toEntityId: true },
+      select: {
+        id: true,
+        fromEntityType: true,
+        fromEntityId: true,
+        toEntityType: true,
+        toEntityId: true,
+      },
     });
     const relationKeysByEntity = new Map<string, Set<string>>();
     const recordKey = (key: string, entityId: string) => {

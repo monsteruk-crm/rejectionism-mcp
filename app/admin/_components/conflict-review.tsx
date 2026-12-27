@@ -5,7 +5,7 @@ export function ConflictReview({
   onUseDraftAgainstVersion,
   onDiscardDraft,
 }: {
-  currentVersion: number;
+  currentVersion?: number;
   onUseDraftAgainstVersion?: (version: number) => void;
   onDiscardDraft?: () => void;
 }) {
@@ -18,7 +18,7 @@ export function ConflictReview({
         Another editor or agent updated this record concurrently. Your draft has been preserved.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {onUseDraftAgainstVersion && (
+        {onUseDraftAgainstVersion && currentVersion !== undefined && (
           <button
             type="button"
             onClick={() => onUseDraftAgainstVersion(currentVersion)}

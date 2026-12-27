@@ -52,23 +52,20 @@ export default async function AdminMemoryPage({ searchParams }: PageProps) {
   await requireAdminPage();
   const params = await searchParams;
 
-  const status = (params.status && STATUS_OPTIONS.includes(params.status))
-    ? (params.status as "ACTIVE" | "SUPERSEDED" | "ARCHIVED" | "ALL")
-    : "ALL";
+  const status =
+    params.status && STATUS_OPTIONS.includes(params.status)
+      ? (params.status as "ACTIVE" | "SUPERSEDED" | "ARCHIVED" | "ALL")
+      : "ALL";
   const expiryMode =
-    params.expiry === "EXPIRED"
-      ? "EXPIRED"
-      : params.expiry === "ALL"
-        ? "ALL"
-        : "CURRENT";
+    params.expiry === "EXPIRED" ? "EXPIRED" : params.expiry === "ALL" ? "ALL" : "CURRENT";
   const sortRaw = params.sort && SORT_VALUE_SET.has(params.sort) ? params.sort : "UPDATED_DESC";
 
   const coercedListInput = {
     search: (params.q ?? "").trim() || undefined,
-    category: params.category && CATEGORY_OPTIONS.includes(params.category) ? params.category : undefined,
+    category:
+      params.category && CATEGORY_OPTIONS.includes(params.category) ? params.category : undefined,
     status,
-    pinned:
-      params.pinned === "yes" ? true : params.pinned === "no" ? false : undefined,
+    pinned: params.pinned === "yes" ? true : params.pinned === "no" ? false : undefined,
     tag: params.tag || undefined,
     minImportance: params.minImportance
       ? Math.min(100, Math.max(0, Number.parseInt(params.minImportance, 10)))
@@ -110,6 +107,8 @@ export default async function AdminMemoryPage({ searchParams }: PageProps) {
       ) : null}
 
       <MemoryListPageClient
+        key={JSON.stringify(params)}
+        listFailed={!listResult.ok}
         initialItems={items}
         categoryOptions={CATEGORY_OPTIONS}
         statusOptions={STATUS_OPTIONS}
@@ -126,13 +125,11 @@ export default async function AdminMemoryPage({ searchParams }: PageProps) {
         }}
       />
 
-      <p className="mt-4 text-xs text-slate-500">
-        Showing {items.items.length} of {items.total} memory records.
-        {items.total > items.items.length + items.offset ? " Use Next to see more." : ""}
-        {!listResult.ok ? (
-          <span className="ml-2 text-red-600"> Service error: {listResult.error.message}</span>
-        ) : null}
-      </p>
+      {!listResult.ok && (
+        <p role="alert" className="mt-4 text-sm text-red-700">
+          {listResult.error.message}
+        </p>
+      )}
 
       <p className="mt-2">
         <Link href="/admin/memory/new" className="text-sm text-blue-700 underline">

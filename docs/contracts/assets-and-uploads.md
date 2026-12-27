@@ -63,6 +63,7 @@ Visual assets in CampaignOS follow a three-tier append-only model:
    - `POST /api/uploads/blob`: Vercel Blob client upload bridge (`handleUpload`). `onBeforeGenerateToken` validates capability token or admin session and consumes an authorization slot (max 3 authorizations per slot). `onUploadCompleted` triggers idempotent server-side byte inspection.
    - `POST /api/uploads/verify`: Server-side inspection verifying byte size, MIME type, dimensions, and SVG XML.
    - `POST /api/uploads/finalize`: Atomic finalization transaction locking the request row, verifying all files, CAS updating parent assets, appending revisions/representations, recording audit activity, and persisting a deterministic submission receipt. Streamed body capped at 2 MB.
+   - Canceling an internal admin upload uses the same request lock as finalization. The first terminal change wins. A completed submission retains its receipt and cannot be canceled.
    - **Replay Safety**: Exactly repeating a successful finalization request with identical payload hash returns the existing receipt without duplicate mutations.
    - The UI retains one submission key across finalization retries until it receives that receipt.
 

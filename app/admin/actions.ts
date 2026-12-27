@@ -5,17 +5,22 @@ import { requireAdminAction } from "@/lib/auth/boundaries";
 import {
   createWorkItem,
   updateWorkItem,
+  getWorkItemById,
   createCanonEntry,
   updateCanonEntry,
+  getCanonEntryById,
   recordDecision,
   createAsset,
   updateAsset,
   createWebsite,
   updateWebsite,
+  getWebsiteById,
   createContact,
   updateContact,
+  getContactById,
   createContentItem,
   updateContentItem,
+  getContentItemById,
 } from "@/lib/campaign";
 import { ActionResult, actionSuccess, actionFailure } from "@/lib/admin/action-result";
 import { extractWhitelistedFormFields } from "@/lib/admin/form-values";
@@ -101,7 +106,10 @@ export async function updateWorkItemAction(
   );
 
   if (!res.ok) {
-    return actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    const failure = actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    if (res.error.code !== "VERSION_CONFLICT") return failure;
+    const latest = await getWorkItemById(id);
+    return latest.ok ? { ...failure, currentVersion: latest.data.version } : failure;
   }
 
   revalidatePath("/admin");
@@ -118,13 +126,9 @@ export async function createCanonEntryAction(
   formData: FormData,
 ): Promise<ActionResult> {
   await requireAdminAction();
-  const raw = extractWhitelistedFormFields(
-    formData,
-    ["id", "key", "value", "category", "notes"],
-    {
-      nullableFields: ["id", "notes"],
-    },
-  );
+  const raw = extractWhitelistedFormFields(formData, ["id", "key", "value", "category", "notes"], {
+    nullableFields: ["id", "notes"],
+  });
 
   const res = await createCanonEntry(raw as any, "admin");
 
@@ -145,13 +149,9 @@ export async function updateCanonEntryAction(
   const id = (formData.get("id") as string)?.trim();
   const expectedVersion = Number(formData.get("expectedVersion"));
 
-  const changes = extractWhitelistedFormFields(
-    formData,
-    ["value", "category", "notes"],
-    {
-      nullableFields: ["notes"],
-    },
-  );
+  const changes = extractWhitelistedFormFields(formData, ["value", "category", "notes"], {
+    nullableFields: ["notes"],
+  });
 
   const res = await updateCanonEntry(
     {
@@ -163,7 +163,10 @@ export async function updateCanonEntryAction(
   );
 
   if (!res.ok) {
-    return actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    const failure = actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    if (res.error.code !== "VERSION_CONFLICT") return failure;
+    const latest = await getCanonEntryById(id);
+    return latest.ok ? { ...failure, currentVersion: latest.data.version } : failure;
   }
 
   revalidatePath("/admin");
@@ -339,7 +342,10 @@ export async function updateWebsiteAction(
   );
 
   if (!res.ok) {
-    return actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    const failure = actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    if (res.error.code !== "VERSION_CONFLICT") return failure;
+    const latest = await getWebsiteById(id);
+    return latest.ok ? { ...failure, currentVersion: latest.data.version } : failure;
   }
 
   revalidatePath("/admin");
@@ -401,7 +407,10 @@ export async function updateContactAction(
   );
 
   if (!res.ok) {
-    return actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    const failure = actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    if (res.error.code !== "VERSION_CONFLICT") return failure;
+    const latest = await getContactById(id);
+    return latest.ok ? { ...failure, currentVersion: latest.data.version } : failure;
   }
 
   revalidatePath("/admin");
@@ -465,7 +474,10 @@ export async function updateContentItemAction(
   );
 
   if (!res.ok) {
-    return actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    const failure = actionFailure(res.error.message, res.error.code, res.error.fieldErrors);
+    if (res.error.code !== "VERSION_CONFLICT") return failure;
+    const latest = await getContentItemById(id);
+    return latest.ok ? { ...failure, currentVersion: latest.data.version } : failure;
   }
 
   revalidatePath("/admin");

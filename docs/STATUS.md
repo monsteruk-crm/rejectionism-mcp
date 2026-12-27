@@ -12,7 +12,7 @@ Updated: 2026-12-27.
 - **Admin Interface (`/admin`)**:
   - Command Dashboard with status counters, Now, Next, Blocked, Missing assets, Website statuses, Recent decisions, Activity feed, and search.
   - Full management screens for Work Items, Canon, Decisions, Assets, Contributor Links, Websites, Content, and Contacts.
-  - Form reliability: Controlled draft state with `useActionState`, typed `ActionResult` return values (`lib/admin/action-result.ts`), field error mapping (`FieldError`), and explicit conflict review (`ConflictReview`) on optimistic concurrency collisions without destroying user input.
+  - Form reliability: Draft preservation with `useActionState`, typed `ActionResult` return values (`lib/admin/action-result.ts`), field error mapping (`FieldError`), and explicit conflict review (`ConflictReview`) on optimistic concurrency collisions without destroying user input.
   - Navigation & Pagination: Responsive navigation with mobile menu disclosure, 25-row limit/offset pagination (`Pagination`) across all registers and global search, and accessible record selector (`EntityPicker`) eliminating raw ID copying and 100-asset truncation.
 - **Upload Services & Purpose Separation (ADR 0004 & ADR 0006)**:
   - Additive `UploadRequestPurpose` enum (`CONTRIBUTOR`, `ADMIN_INTERNAL`) and `UploadRequest.purpose` column with migration `20260907130000_upload_request_purpose`.
@@ -34,6 +34,7 @@ Updated: 2026-12-27.
   - Admin asset detail offers **Add format or size** on every revision (including empty ones), which opens the internal upload flow with the parent asset and exact revision preselected and shown before confirmation; set/replace/clear vector controls sit on each eligible SVG row and never demand a master.
   - **Migration prerequisite:** the column must be applied (`pnpm db:deploy`) before serving a build that contains the matching Prisma client, because asset reads select `isVectorMaster`.
 - **Persistent Memory (ADR 0007)**:
+  - The Admin Memory list displays matching records and preserves filters through pagination. Memory expiry and search filters apply before sorting. Context packs report omissions from memory and authority warnings independently.
   - Durable, provenance-bearing CampaignMemory records are shared by Admin and eight MCP tools; stable keys transfer atomically to successors and context packs return persisted category, confidence, source, URL, and version metadata.
 - **Database Architecture**:
   - Prisma 7 schema with 16 campaign domain models plus the bootstrap User model and 8 authored migrations.
@@ -47,6 +48,8 @@ On 2026-12-27 the local server at `http://localhost:3000` used the existing Camp
 - Both MCP routes exposed 56 tools and passed 22 smoke checks each without skips. Anonymous GET, POST and DELETE returned 401 on both.
 - Chrome and MCP verified PNG-only approval, five representations on one revision, independent primary and vector roles, resizing, retrieval and privacy. The original PNG download remained byte-identical. Real private Blob transfers and server inspection passed. An anonymous storage read returned 403.
 - The restart used one database. The disposable integration suite, deployment, a real provider callback to a hosted URL and live expiry were not run. The local server rejected an invalid callback signature. See [manual acceptance](runbooks/manual-acceptance.md) for the repeatable steps.
+
+The follow-up review passed TypeScript, lint, 367 unit tests, an isolated production build and 87 integration tests on a disposable PostgreSQL 18 database. The integration suite includes the internal upload cancellation and finalization race. Chrome on `http://localhost:3118` verified Memory browsing, activity timestamps, creation reset, consecutive saves and draft recovery after a conflict. Both MCP paths passed 18 smoke checks each. Four detail checks per path were skipped because their fixtures were absent. Repository-wide formatting still flags 105 files. No deployed verification was performed for this follow-up.
 
 ## Deferred work
 

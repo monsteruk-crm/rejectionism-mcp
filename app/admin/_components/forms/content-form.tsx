@@ -5,12 +5,17 @@ import Link from "next/link";
 import { createContentItemAction, updateContentItemAction } from "@/app/admin/actions";
 import { FormFeedback } from "../form-feedback";
 import { FieldError } from "../field-error";
+import { useVersionedEdit } from "../use-versioned-edit";
 import { ConflictReview } from "../conflict-review";
 import type { ContentItemDto } from "@/lib/campaign/content";
 
 export function CreateContentForm() {
-  const [state, formAction, isPending] = useActionState(createContentItemAction, null);
   const [key, setKey] = useState(0);
+  return <CreateContentFormFields key={key} onReset={() => setKey((value) => value + 1)} />;
+}
+
+function CreateContentFormFields({ onReset }: { onReset: () => void }) {
+  const [state, formAction, isPending] = useActionState(createContentItemAction, null);
 
   const createdContent = state?.ok ? (state.data as { id: string; title: string }) : null;
 
@@ -38,7 +43,7 @@ export function CreateContentForm() {
             </Link>
             <button
               type="button"
-              onClick={() => setKey((k) => k + 1)}
+              onClick={onReset}
               className="border-2 border-ink bg-cream px-4 py-2 font-heading text-xs font-bold uppercase tracking-wider text-ink hover:bg-paper"
             >
               Create another
@@ -46,9 +51,12 @@ export function CreateContentForm() {
           </div>
         </div>
       ) : (
-        <form key={key} action={formAction} className="mt-4 space-y-4 text-xs font-sans">
+        <form action={formAction} className="mt-4 space-y-4 text-xs font-sans">
           <div>
-            <label htmlFor="create-content-title" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-content-title"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Title *
             </label>
             <input
@@ -60,12 +68,18 @@ export function CreateContentForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="e.g. Manifesto Podcast Episode 1"
             />
-            <FieldError id="title-error" errors={state && !state.ok ? state.fieldErrors?.title : null} />
+            <FieldError
+              id="title-error"
+              errors={state && !state.ok ? state.fieldErrors?.title : null}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="create-content-format" className="block font-heading font-bold uppercase text-ink">
+              <label
+                htmlFor="create-content-format"
+                className="block font-heading font-bold uppercase text-ink"
+              >
                 Format *
               </label>
               <input
@@ -77,11 +91,17 @@ export function CreateContentForm() {
                 className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
                 placeholder="e.g. Audio, Video, Essay"
               />
-              <FieldError id="format-error" errors={state && !state.ok ? state.fieldErrors?.format : null} />
+              <FieldError
+                id="format-error"
+                errors={state && !state.ok ? state.fieldErrors?.format : null}
+              />
             </div>
 
             <div>
-              <label htmlFor="create-content-channel" className="block font-heading font-bold uppercase text-ink">
+              <label
+                htmlFor="create-content-channel"
+                className="block font-heading font-bold uppercase text-ink"
+              >
                 Channel *
               </label>
               <input
@@ -93,12 +113,18 @@ export function CreateContentForm() {
                 className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
                 placeholder="e.g. Spotify, YouTube, Substack"
               />
-              <FieldError id="channel-error" errors={state && !state.ok ? state.fieldErrors?.channel : null} />
+              <FieldError
+                id="channel-error"
+                errors={state && !state.ok ? state.fieldErrors?.channel : null}
+              />
             </div>
           </div>
 
           <div>
-            <label htmlFor="create-content-status" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-content-status"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Status
             </label>
             <select
@@ -114,7 +140,10 @@ export function CreateContentForm() {
           </div>
 
           <div>
-            <label htmlFor="create-content-scheduledFor" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-content-scheduledFor"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Scheduled Date (Required if SCHEDULED)
             </label>
             <input
@@ -123,11 +152,17 @@ export function CreateContentForm() {
               name="scheduledFor"
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
             />
-            <FieldError id="scheduledFor-error" errors={state && !state.ok ? state.fieldErrors?.scheduledFor : null} />
+            <FieldError
+              id="scheduledFor-error"
+              errors={state && !state.ok ? state.fieldErrors?.scheduledFor : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-content-publishedUrl" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-content-publishedUrl"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Published URL (Required if PUBLISHED)
             </label>
             <input
@@ -138,11 +173,17 @@ export function CreateContentForm() {
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="https://example.com/episode-1"
             />
-            <FieldError id="publishedUrl-error" errors={state && !state.ok ? state.fieldErrors?.publishedUrl : null} />
+            <FieldError
+              id="publishedUrl-error"
+              errors={state && !state.ok ? state.fieldErrors?.publishedUrl : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="create-content-notes" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="create-content-notes"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Notes
             </label>
             <textarea
@@ -152,7 +193,10 @@ export function CreateContentForm() {
               maxLength={20000}
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
             />
-            <FieldError id="notes-error" errors={state && !state.ok ? state.fieldErrors?.notes : null} />
+            <FieldError
+              id="notes-error"
+              errors={state && !state.ok ? state.fieldErrors?.notes : null}
+            />
           </div>
 
           <button
@@ -169,27 +213,31 @@ export function CreateContentForm() {
 }
 
 export function EditContentForm({ content }: { content: ContentItemDto }) {
-  const [state, formAction, isPending] = useActionState(updateContentItemAction, null);
-  const [expectedVersion, setExpectedVersion] = useState(content.version);
+  const { state, submit, isPending, conflict, useDraftAgainstVersion } = useVersionedEdit(
+    updateContentItemAction,
+    content.version,
+  );
 
   return (
     <div className="space-y-4">
       <FormFeedback state={state} />
 
-      {state && !state.ok && state.code === "VERSION_CONFLICT" && (
+      {conflict && (
         <ConflictReview
-          currentVersion={expectedVersion + 1}
-          onUseDraftAgainstVersion={(v) => setExpectedVersion(v)}
+          currentVersion={conflict.currentVersion}
+          onUseDraftAgainstVersion={useDraftAgainstVersion}
           onDiscardDraft={() => window.location.reload()}
         />
       )}
 
-      <form action={formAction} className="space-y-4 text-xs font-sans">
+      <form onSubmit={submit} className="space-y-4 text-xs font-sans">
         <input type="hidden" name="id" value={content.id} />
-        <input type="hidden" name="expectedVersion" value={expectedVersion} />
 
         <div>
-          <label htmlFor="edit-content-title" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-content-title"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Title *
           </label>
           <input
@@ -201,12 +249,18 @@ export function EditContentForm({ content }: { content: ContentItemDto }) {
             maxLength={200}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="title-error" errors={state && !state.ok ? state.fieldErrors?.title : null} />
+          <FieldError
+            id="title-error"
+            errors={state && !state.ok ? state.fieldErrors?.title : null}
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="edit-content-format" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="edit-content-format"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Format *
             </label>
             <input
@@ -218,11 +272,17 @@ export function EditContentForm({ content }: { content: ContentItemDto }) {
               maxLength={200}
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
             />
-            <FieldError id="format-error" errors={state && !state.ok ? state.fieldErrors?.format : null} />
+            <FieldError
+              id="format-error"
+              errors={state && !state.ok ? state.fieldErrors?.format : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="edit-content-channel" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="edit-content-channel"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Channel *
             </label>
             <input
@@ -234,12 +294,18 @@ export function EditContentForm({ content }: { content: ContentItemDto }) {
               maxLength={200}
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
             />
-            <FieldError id="channel-error" errors={state && !state.ok ? state.fieldErrors?.channel : null} />
+            <FieldError
+              id="channel-error"
+              errors={state && !state.ok ? state.fieldErrors?.channel : null}
+            />
           </div>
         </div>
 
         <div>
-          <label htmlFor="edit-content-status" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-content-status"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Status
           </label>
           <select
@@ -255,21 +321,32 @@ export function EditContentForm({ content }: { content: ContentItemDto }) {
         </div>
 
         <div>
-          <label htmlFor="edit-content-scheduledFor" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-content-scheduledFor"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Scheduled Date (Required if SCHEDULED)
           </label>
           <input
             type="datetime-local"
             id="edit-content-scheduledFor"
             name="scheduledFor"
-            defaultValue={content.scheduledFor ? new Date(content.scheduledFor).toISOString().slice(0, 16) : ""}
+            defaultValue={
+              content.scheduledFor ? new Date(content.scheduledFor).toISOString().slice(0, 16) : ""
+            }
             className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="scheduledFor-error" errors={state && !state.ok ? state.fieldErrors?.scheduledFor : null} />
+          <FieldError
+            id="scheduledFor-error"
+            errors={state && !state.ok ? state.fieldErrors?.scheduledFor : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-content-publishedUrl" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-content-publishedUrl"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Published URL (Required if PUBLISHED)
           </label>
           <input
@@ -280,11 +357,17 @@ export function EditContentForm({ content }: { content: ContentItemDto }) {
             maxLength={2048}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="publishedUrl-error" errors={state && !state.ok ? state.fieldErrors?.publishedUrl : null} />
+          <FieldError
+            id="publishedUrl-error"
+            errors={state && !state.ok ? state.fieldErrors?.publishedUrl : null}
+          />
         </div>
 
         <div>
-          <label htmlFor="edit-content-notes" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="edit-content-notes"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Notes
           </label>
           <textarea
@@ -295,7 +378,10 @@ export function EditContentForm({ content }: { content: ContentItemDto }) {
             maxLength={20000}
             className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
           />
-          <FieldError id="notes-error" errors={state && !state.ok ? state.fieldErrors?.notes : null} />
+          <FieldError
+            id="notes-error"
+            errors={state && !state.ok ? state.fieldErrors?.notes : null}
+          />
         </div>
 
         <div className="flex items-center justify-end gap-3 pt-4">
@@ -307,7 +393,7 @@ export function EditContentForm({ content }: { content: ContentItemDto }) {
           </Link>
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || Boolean(conflict)}
             className="border-2 border-ink bg-ink px-6 py-2 font-heading text-xs font-bold uppercase tracking-widest text-cream hover:bg-rejection-red disabled:opacity-50"
           >
             {isPending ? "Saving..." : "Save Changes"}

@@ -336,6 +336,13 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
 7. Ergonomics: complete one vector set/clear cycle using only the keyboard, and inspect the detail page at a 390 px viewport — no clipped controls, no horizontal scrolling.
 8. Record every residual asset, revision, representation, upload link, and Activity row created. Revoke test capability links with `campaign_revoke_upload_link` `{ "id": "<uploadRequestId>" }` once authorized; never print tokens.
 
+## Memory browsing and admin save checks
+
+- Open `/admin/memory` with at least 26 matching records in a disposable database. Search with Recently updated and Relevance. Verify each record links to its detail page and Next preserves the filters. Compare Current, All and Expired only with a known expired record.
+- Create a work item and click **Create another**. The creation form should reopen empty. Open the first record and save two edits in succession.
+- With the edit form open, save two updates through a second client. Submit the first form and confirm the draft stays visible. The conflict control must show the current version. Choose to use the draft against that version and save. Check that the saved record contains the preserved draft.
+- Run the internal upload cancellation race in the disposable integration suite. Confirm there is one terminal result and any submitted receipt is preserved.
+
 ## 5. Abandoned File Cleanup CLI
 
 1. **Dry-Run Mode (Default)**:

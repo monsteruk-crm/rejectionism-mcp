@@ -805,3 +805,10 @@ Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allow
 ✓ Running next.config.ts took 27ms
 
  GET /admin 200 in 2.4s (next.js: 830ms, application-code: 1532ms)
+ GET /admin 200 in 1239ms (next.js: 80ms, application-code: 1159ms)
+✓ Compiled in 269ms
+ GET /admin 200 in 744ms (next.js: 8ms, application-code: 736ms)
+ GET /api/health 200 in 356ms (next.js: 228ms, application-code: 128ms)
+ GET /admin 200 in 938ms (next.js: 17ms, application-code: 921ms)
+  Reload env: .env.local
+ GET /admin 200 in 2.2s (next.js: 796ms, application-code: 1431ms)

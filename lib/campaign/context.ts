@@ -78,7 +78,6 @@ export async function getCampaignContext(
     };
 
     const txResult = await prisma.$transaction(async (tx) => {
-      void txOptions; // Prisma reads in $transaction inherit caller options in the engine.
       const taskTokens = extractContextTaskTokens(input.task);
 
       // Select memories via the recall scanner with tracking disabled.
@@ -88,48 +87,98 @@ export async function getCampaignContext(
       };
       const memoryCandidates = await scanMemoryCandidates({ prisma: tx, where: baseMemoryFilter });
       const prepared = prepareRecallQuery(input.task, undefined, baseEntityContext);
-      const ranked = rankMemoryCandidates(memoryCandidates, prepared, {
-        includePinned: true,
-        limit: input.maxMemories,
-      }, requestNow);
+      const rankedWithOverflow = rankMemoryCandidates(
+        memoryCandidates,
+        prepared,
+        {
+          includePinned: true,
+          limit: input.maxMemories + 1,
+        },
+        requestNow,
+      );
+      const memoriesTruncated = rankedWithOverflow.length > input.maxMemories;
+      const ranked = rankedWithOverflow.slice(0, input.maxMemories);
       const matchedTokensByCandidate = computeMatchedTokens(memoryCandidates, ranked, taskTokens);
 
       const memoryAnchors: Set<string> = new Set();
-      for (const candidate of memoryCandidates) memoryAnchors.add(`CAMPAIGN_MEMORY:${candidate.id}`);
+      for (const candidate of memoryCandidates)
+        memoryAnchors.add(`CAMPAIGN_MEMORY:${candidate.id}`);
 
-      const directEntityRefs = baseEntityContext.filter((ref) => ref.entityType !== "CAMPAIGN_MEMORY");
+      const directEntityRefs = baseEntityContext.filter(
+        (ref) => ref.entityType !== "CAMPAIGN_MEMORY",
+      );
       const directEndpoints: EntityRef[] = [...directEntityRefs];
       for (const ref of directEntityRefs) memoryAnchors.add(`${ref.entityType}:${ref.entityId}`);
-      for (const rankedRow of ranked) memoryAnchors.add(`CAMPAIGN_MEMORY:${rankedRow.candidate.id}`);
+      for (const rankedRow of ranked)
+        memoryAnchors.add(`CAMPAIGN_MEMORY:${rankedRow.candidate.id}`);
 
       // Build candidate readers in batch.
-      const canon = await loadCanonCandidates(tx, taskTokens, baseEntityContext, ranked.map((r) => r.candidate));
-      const decisions = await loadDecisionCandidates(tx, taskTokens, baseEntityContext, ranked.map((r) => r.candidate));
-      const workItems = await loadWorkItemCandidates(tx, taskTokens, baseEntityContext, ranked.map((r) => r.candidate));
-      const assets = await loadAssetCandidates(tx, taskTokens, baseEntityContext, ranked.map((r) => r.candidate));
+      const canon = await loadCanonCandidates(
+        tx,
+        taskTokens,
+        baseEntityContext,
+        ranked.map((r) => r.candidate),
+      );
+      const decisions = await loadDecisionCandidates(
+        tx,
+        taskTokens,
+        baseEntityContext,
+        ranked.map((r) => r.candidate),
+      );
+      const workItems = await loadWorkItemCandidates(
+        tx,
+        taskTokens,
+        baseEntityContext,
+        ranked.map((r) => r.candidate),
+      );
+      const assets = await loadAssetCandidates(
+        tx,
+        taskTokens,
+        baseEntityContext,
+        ranked.map((r) => r.candidate),
+      );
 
       // Assemble memory section with explicit truncation context.
       const memories = ranked.map((r) =>
-        buildMemoryContextEntry(r.candidate, r, matchedTokensByCandidate.get(r.candidate.id) ?? new Set(), requestNow),
+        buildMemoryContextEntry(
+          r.candidate,
+          r,
+          matchedTokensByCandidate.get(r.candidate.id) ?? new Set(),
+          requestNow,
+        ),
       );
 
       const titles = await getEntityTitlesTx(tx, [
         ...directEndpoints,
-        ...canon.items.map((c) => ({ entityType: "CANON_ENTRY" as CampaignEntityType, entityId: c.id })),
-        ...decisions.items.map((d) => ({ entityType: "DECISION" as CampaignEntityType, entityId: d.id })),
-        ...workItems.items.map((w) => ({ entityType: "WORK_ITEM" as CampaignEntityType, entityId: w.id })),
+        ...canon.items.map((c) => ({
+          entityType: "CANON_ENTRY" as CampaignEntityType,
+          entityId: c.id,
+        })),
+        ...decisions.items.map((d) => ({
+          entityType: "DECISION" as CampaignEntityType,
+          entityId: d.id,
+        })),
+        ...workItems.items.map((w) => ({
+          entityType: "WORK_ITEM" as CampaignEntityType,
+          entityId: w.id,
+        })),
         ...assets.items.map((a) => ({ entityType: "ASSET" as CampaignEntityType, entityId: a.id })),
       ]);
 
-      const memoriesTruncated = false;
-      const authorityWarnings = buildAuthorityWarnings(memoryCandidates, ranked, matchedTokensByCandidate, canon);
+      const authorityWarnings = buildAuthorityWarnings(
+        memoryCandidates,
+        ranked,
+        matchedTokensByCandidate,
+        canon,
+      );
       const truncatedSections: CampaignContextSection[] = [];
       if (canon.totalEligible > CANON_LIMIT) truncatedSections.push("canon");
       if (decisions.totalEligible > DECISIONS_LIMIT) truncatedSections.push("recentDecisions");
-      if (memoryCandidates.length > input.maxMemories) truncatedSections.push("memories");
+      if (memoriesTruncated) truncatedSections.push("memories");
       if (workItems.totalEligible > WORK_ITEM_LIMIT) truncatedSections.push("relatedWorkItems");
       if (assets.totalEligible > ASSET_LIMIT) truncatedSections.push("relatedAssets");
-      if (authorityWarnings.length > AUTHORITY_WARNINGS_LIMIT) truncatedSections.push("canon");
+      if (authorityWarnings.length > AUTHORITY_WARNINGS_LIMIT)
+        truncatedSections.push("authorityWarnings");
 
       const fillCanonTitle = (entry: CanonContextEntryDto) => {
         const t = titles.get(`CANON_ENTRY:${entry.id}`);
@@ -159,7 +208,7 @@ export async function getCampaignContext(
         workItems: workItems.items.slice(0, WORK_ITEM_LIMIT),
         assets: assets.items.slice(0, ASSET_LIMIT),
         memoriesTruncated,
-        authorityWarnings: authorityWarnings.slice(0, AUTHORITY_WARNINGS_LIMIT),
+        authorityWarnings,
         truncatedSections,
       };
     }, txOptions);
@@ -247,7 +296,8 @@ function buildMemoryContextEntry(
     contentTruncated: truncated.truncated,
     category: candidate.category,
     status: candidate.status,
-    isExpired: candidate.expiresAt !== null && candidate.expiresAt.getTime() <= requestNow.getTime(),
+    isExpired:
+      candidate.expiresAt !== null && candidate.expiresAt.getTime() <= requestNow.getTime(),
     importance: candidate.importance,
     confidence: candidate.confidence,
     pinned: candidate.pinned,
@@ -482,16 +532,13 @@ function buildAuthorityWarnings(
         memoryHref: entityHref("CAMPAIGN_MEMORY", r.candidate.id),
         canonHref: c.href,
       });
-      if (warnings.length >= AUTHORITY_WARNINGS_LIMIT) return warnings;
+      if (warnings.length > AUTHORITY_WARNINGS_LIMIT) return warnings;
     }
   }
   return warnings;
 }
 
-function computeCanonTokenOverlap(
-  memoryTokens: Set<string>,
-  canon: CanonContextEntryDto,
-): number {
+function computeCanonTokenOverlap(memoryTokens: Set<string>, canon: CanonContextEntryDto): number {
   if (memoryTokens.size === 0) return 0;
   const canonLower = `${canon.key} ${canon.category} ${canon.value}`.toLowerCase();
   let count = 0;
@@ -504,10 +551,7 @@ function computeCanonTokenOverlap(
 // Tracking helper exposed for callers that want to opt into telemetry without
 // re-running recall. Intentionally unused inside getCampaignContext because
 // get-context is strictly read-only per ADR 0007.
-export async function trackMemoryAccessForRecall(
-  ids: string[],
-  requestNow: Date,
-): Promise<void> {
+export async function trackMemoryAccessForRecall(ids: string[], requestNow: Date): Promise<void> {
   return trackMemoryAccess(ids, requestNow);
 }
 

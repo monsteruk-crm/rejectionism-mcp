@@ -128,7 +128,9 @@ afterAll(async () => {
 describe("one revision, many optional formats", () => {
   test("appending later formats keeps the revision, earlier identities, checksums and the primary", async () => {
     const prisma = getPrisma();
-    const created = expectOk(await createAsset({ id: ids.logo, name: `${runId} logo`, kind: "LOGO" }));
+    const created = expectOk(
+      await createAsset({ id: ids.logo, name: `${runId} logo`, kind: "LOGO" }),
+    );
     expect(created.version).toBe(1);
     const revisionId = await latestRevisionId(ids.logo);
 
@@ -185,7 +187,9 @@ describe("one revision, many optional formats", () => {
     expect(png.label).toBe("Original");
     expect(png.variant).toBe("master");
     expect(png.width).toBe(2048);
-    const pdf = detail.revisions[0]!.representations.find((item) => item.id === appended.representation.id)!;
+    const pdf = detail.revisions[0]!.representations.find(
+      (item) => item.id === appended.representation.id,
+    )!;
     expect(pdf.variant).toBe("print");
     expect(pdf.storageType).toBe("EXTERNAL_URL");
     // The asset version moved, the revision did not.
@@ -248,7 +252,9 @@ describe("optional vector master", () => {
     const after = expectOk(await getAssetById(ids.logo));
     expect(after.vectorMasterRepresentationId).toBe(svg.id);
     expect(after.revisions[0]!.vectorMasterRepresentationId).toBe(svg.id);
-    expect(after.revisions[0]!.representations.find((item) => item.id === svg.id)!.isVectorMaster).toBe(true);
+    expect(
+      after.revisions[0]!.representations.find((item) => item.id === svg.id)!.isVectorMaster,
+    ).toBe(true);
     // Primary and status are untouched by role selection.
     expect(after.primaryRepresentationId).toBe(`${runId}-png-2048`);
     expect(after.status).toBe(before.status);
@@ -256,7 +262,9 @@ describe("optional vector master", () => {
     const excluded = expectOk(await listAssets({ missingVectorMaster: true, limit: 100 }));
     expect(excluded.items.some((item) => item.id === ids.logo)).toBe(false);
     const full = expectOk(await listAssets({ limit: 100 }));
-    expect(full.items.find((item) => item.id === ids.logo)?.vectorMasterRepresentation?.id).toBe(svg.id);
+    expect(full.items.find((item) => item.id === ids.logo)?.vectorMasterRepresentation?.id).toBe(
+      svg.id,
+    );
 
     // Matching request: no version bump, no new audit entry.
     const prisma = getPrisma();
@@ -292,23 +300,27 @@ describe("optional vector master", () => {
     const detail = expectOk(await getAssetById(ids.logo));
 
     const stale = await setAssetVectorMaster(
-      { assetRevisionId: revisionId, representationId: `${runId}-svg`, expectedVersion: detail.version - 1 },
+      {
+        assetRevisionId: revisionId,
+        representationId: `${runId}-svg`,
+        expectedVersion: detail.version - 1,
+      },
       "admin",
     );
     expect(stale.ok).toBe(false);
     if (!stale.ok) expect(stale.error.code).toBe("VERSION_CONFLICT");
 
-    // A representation from a different revision of the same asset is refused.
+    // A representation from a different revision is refused.
     const prismaForLookup = getPrisma();
     const otherRevision = await prismaForLookup.assetRevision.findFirstOrThrow({
       where: { assetId: ids.pngOnly },
-      select: { id: true },
+      select: { id: true, asset: { select: { version: true } } },
     });
     const foreign = await setAssetVectorMaster(
       {
         assetRevisionId: otherRevision.id,
         representationId: `${runId}-svg`,
-        expectedVersion: detail.version,
+        expectedVersion: otherRevision.asset.version,
       },
       "admin",
     );
@@ -341,7 +353,11 @@ describe("optional vector master", () => {
 
     const [first, second] = await Promise.all([
       setAssetVectorMaster(
-        { assetRevisionId: revisionId, representationId: `${runId}-svg`, expectedVersion: detail.version },
+        {
+          assetRevisionId: revisionId,
+          representationId: `${runId}-svg`,
+          expectedVersion: detail.version,
+        },
         "admin",
       ),
       setAssetVectorMaster(
@@ -374,7 +390,11 @@ describe("optional vector master", () => {
     const oldDetail = expectOk(await getAssetById(ids.logo));
     expectOk(
       await setAssetVectorMaster(
-        { assetRevisionId: olderRevision, representationId: `${runId}-svg`, expectedVersion: oldDetail.version },
+        {
+          assetRevisionId: olderRevision,
+          representationId: `${runId}-svg`,
+          expectedVersion: oldDetail.version,
+        },
         "admin",
       ),
     );
@@ -401,9 +421,9 @@ describe("optional vector master", () => {
     const latest = expectOk(await getAssetById(ids.logo));
     expect(latest.latestRevisionNumber).toBe(2);
     expect(latest.vectorMasterRepresentationId).toBeNull();
-    expect(latest.revisions.find((rev) => rev.revisionNumber === 1)?.vectorMasterRepresentationId).toBe(
-      `${runId}-svg`,
-    );
+    expect(
+      latest.revisions.find((rev) => rev.revisionNumber === 1)?.vectorMasterRepresentationId,
+    ).toBe(`${runId}-svg`);
 
     const missing = expectOk(await listAssets({ missingVectorMaster: true, limit: 100 }));
     expect(missing.items.some((item) => item.id === ids.logo)).toBe(true);
@@ -433,7 +453,11 @@ describe("optional vector master", () => {
     );
     const superseded = expectOk(
       await updateAsset(
-        { id: ids.superseded, expectedVersion: approved.version, changes: { status: "SUPERSEDED" } },
+        {
+          id: ids.superseded,
+          expectedVersion: approved.version,
+          changes: { status: "SUPERSEDED" },
+        },
         "admin",
       ),
     );

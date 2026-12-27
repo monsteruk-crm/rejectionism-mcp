@@ -2,7 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { ListActivityQuerySchema, EntityType, MutationSource } from "./schemas";
-import { Prisma } from "@/app/generated/prisma/client";
+import { Prisma, type Activity } from "@/app/generated/prisma/client";
 
 export interface CreateActivityParams {
   entityType: EntityType;
@@ -32,7 +32,7 @@ export async function createActivityTx(tx: Prisma.TransactionClient, params: Cre
 
 export async function listActivity(
   rawQuery: unknown = {},
-): Promise<ServiceResult<{ items: unknown[]; total: number; limit: number; offset: number }>> {
+): Promise<ServiceResult<{ items: Activity[]; total: number; limit: number; offset: number }>> {
   const parsed = ListActivityQuerySchema.safeParse(rawQuery);
   if (!parsed.success) {
     return handleServiceError(parsed.error);

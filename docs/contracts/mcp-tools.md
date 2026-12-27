@@ -93,6 +93,20 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 
 ---
 
+## Memory lists and context limits
+
+`campaign_list_memories` searches for literal, case-insensitive text in titles,
+content, stable keys and source labels for every sort. Search combines with
+category, status, tag and expiry filters before paging. Relevance returns the
+same matches in ranked order. The default expiry filter includes current and
+undated records. Use `includeExpired: true` for all expiry states, or add
+`expiredOnly: true` for records that have reached their expiry time.
+
+Context packs set `memoriesTruncated` when the memory limit omits eligible ranked
+entries. Authority warnings are capped at 20. If warnings are omitted,
+`authorityWarningsTruncated` is true and `truncatedSections` includes
+`authorityWarnings`. Canon has its own truncation flag.
+
 ## Asset Format Selection, Vector Masters and Resized Copies
 
 All fields below are additive and optional; omitting them preserves the

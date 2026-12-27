@@ -97,9 +97,7 @@ export interface AssetContextEntryDto {
 }
 
 export type AuthorityWarningReason =
-  | "SAME_KEY_REVIEW_REQUIRED"
-  | "RELATED_CANON_REVIEW_REQUIRED"
-  | "SHARED_TOPIC_REVIEW_REQUIRED";
+  "SAME_KEY_REVIEW_REQUIRED" | "RELATED_CANON_REVIEW_REQUIRED" | "SHARED_TOPIC_REVIEW_REQUIRED";
 
 export interface AuthorityWarningDto {
   memoryId: string;
@@ -115,7 +113,8 @@ export type CampaignContextSection =
   | "recentDecisions"
   | "memories"
   | "relatedWorkItems"
-  | "relatedAssets";
+  | "relatedAssets"
+  | "authorityWarnings";
 
 export interface CampaignContextOutputDto {
   task: string;

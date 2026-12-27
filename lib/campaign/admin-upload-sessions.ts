@@ -3,7 +3,12 @@ import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
 import { generateUploadToken, hashUploadToken } from "./upload-tokens";
-import { resolveUploadTargetTx, getEffectiveUploadRequestStatus, mapUploadRequestError } from "./upload-requests";
+import {
+  lockUploadRequestById,
+  resolveUploadTargetTx,
+  getEffectiveUploadRequestStatus,
+  mapUploadRequestError,
+} from "./upload-requests";
 import type { UploadRequestDto } from "./upload-requests";
 import type { MutationSource } from "./schemas";
 
@@ -99,10 +104,14 @@ export async function createAdminUploadSession(
   }
 }
 
-export async function listAdminUploadSessions(query: {
-  limit?: number;
-  offset?: number;
-} = {}): Promise<ServiceResult<{ items: AdminUploadSessionDto[]; total: number; limit: number; offset: number }>> {
+export async function listAdminUploadSessions(
+  query: {
+    limit?: number;
+    offset?: number;
+  } = {},
+): Promise<
+  ServiceResult<{ items: AdminUploadSessionDto[]; total: number; limit: number; offset: number }>
+> {
   const limit = Math.min(100, Math.max(1, query.limit ?? 25));
   const offset = Math.max(0, query.offset ?? 0);
 
@@ -140,9 +149,7 @@ export async function cancelAdminUploadSession(
 
     const result = await prisma.$transaction(
       async (tx) => {
-        const session = await tx.uploadRequest.findUnique({
-          where: { id },
-        });
+        const session = await lockUploadRequestById(tx, id);
 
         if (!session) {
           throw new Error("NOT_FOUND");

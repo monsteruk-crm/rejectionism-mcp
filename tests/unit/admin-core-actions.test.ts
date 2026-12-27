@@ -17,7 +17,11 @@ vi.mock("@/lib/campaign", () => ({
     if (!input.title) {
       return Promise.resolve({
         ok: false,
-        error: { code: "VALIDATION_ERROR", message: "Title required", fieldErrors: { title: ["Title required"] } },
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Title required",
+          fieldErrors: { title: ["Title required"] },
+        },
       });
     }
     return Promise.resolve({
@@ -25,6 +29,7 @@ vi.mock("@/lib/campaign", () => ({
       data: { id: "item-123", title: input.title, version: 1 },
     });
   }),
+  getWorkItemById: vi.fn().mockResolvedValue({ ok: true, data: { version: 7 } }),
   updateWorkItem: vi.fn().mockImplementation((input) => {
     if (input.expectedVersion === 1) {
       return Promise.resolve({
@@ -82,6 +87,7 @@ describe("app/admin/actions.ts", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.code).toBe("VERSION_CONFLICT");
+      expect(result.currentVersion).toBe(7);
     }
   });
 });
