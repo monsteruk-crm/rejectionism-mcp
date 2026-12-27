@@ -117,8 +117,8 @@ export async function checkReadiness(): Promise<ReadinessReport> {
     `;
 
     const existingTables = new Set(tableRows.map((r) => r.table_name));
-    const allTablesPresent = REQUIRED_TABLES.every((tableName) =>
-      existingTables.has(tableName) || existingTables.has(tableName.toLowerCase()),
+    const allTablesPresent = REQUIRED_TABLES.every(
+      (tableName) => existingTables.has(tableName) || existingTables.has(tableName.toLowerCase()),
     );
 
     if (!allTablesPresent) {
@@ -138,7 +138,9 @@ export async function checkReadiness(): Promise<ReadinessReport> {
     // 3. Authored migrations check
     let migrationsApplied = false;
     try {
-      const migrationRows = await prisma.$queryRaw<Array<{ migration_name: string; finished_at: Date | null }>>`
+      const migrationRows = await prisma.$queryRaw<
+        Array<{ migration_name: string; finished_at: Date | null }>
+      >`
         SELECT migration_name, finished_at 
         FROM "_prisma_migrations" 
         WHERE rolled_back_at IS NULL AND finished_at IS NOT NULL

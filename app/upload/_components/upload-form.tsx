@@ -40,7 +40,7 @@ export function UploadForm({
   isAdminInternal = false,
   initialServerFiles,
 }: UploadFormProps) {
-  const [ready,setReady] = useState(false);
+  const [ready, setReady] = useState(false);
   const transfers = useRef(0);
   const queue = useRef<Array<() => void>>([]);
   const [items, setItems] = useState<ClientUploadItem[]>([]);
@@ -186,8 +186,10 @@ export function UploadForm({
       })
       .then((status) => restore(status.files ?? []))
       .catch(() => restore([]));
-    return () => {active=false};
-  }, [activeSessionKey, completedReceipt, getAuthHeaders, initialServerFiles,uploadToken]);
+    return () => {
+      active = false;
+    };
+  }, [activeSessionKey, completedReceipt, getAuthHeaders, initialServerFiles, uploadToken]);
 
   // Save non-secret metadata to sessionStorage on change
   useEffect(() => {
@@ -210,7 +212,7 @@ export function UploadForm({
       frozenSubmissionKey: submissionKeyRef.current ?? undefined,
       updatedAt: Date.now(),
     });
-  }, [items, activeSessionKey, completedReceipt,ready,isSubmittingFinalize]);
+  }, [items, activeSessionKey, completedReceipt, ready, isSubmittingFinalize]);
 
   const updateItem = useCallback((clientItemId: string, updates: Partial<ClientUploadItem>) => {
     // A payload edit invalidates a frozen submission key: the next attempt must
@@ -220,7 +222,9 @@ export function UploadForm({
       submissionKeyRef.current = null;
     }
     setItems((prev) =>
-      prev.map((item) => (item.clientItemId === clientItemId ? ({ ...item, ...updates } as ClientUploadItem) : item)),
+      prev.map((item) =>
+        item.clientItemId === clientItemId ? ({ ...item, ...updates } as ClientUploadItem) : item,
+      ),
     );
   }, []);
 
@@ -239,8 +243,9 @@ export function UploadForm({
       if (!file) continue;
 
       const detectedMime =
-        (file.type && isAllowedMimeType(file.type) ? file.type : mapMimeTypeFromExtension(file.name)) ??
-        "image/png";
+        (file.type && isAllowedMimeType(file.type)
+          ? file.type
+          : mapMimeTypeFromExtension(file.name)) ?? "image/png";
 
       const baseName = file.name.replace(/\.[^/.]+$/, "") || "Artwork";
 
@@ -268,16 +273,16 @@ export function UploadForm({
     }
   };
 
-  const enqueueUpload = (item:ClientFileItem) => {
-    updateItem(item.clientItemId,{status:"PREPARING",errorMessage:undefined});
+  const enqueueUpload = (item: ClientFileItem) => {
+    updateItem(item.clientItemId, { status: "PREPARING", errorMessage: undefined });
     const run = () => {
       transfers.current++;
-      void processFileUpload(item,item.format).finally(()=>{
+      void processFileUpload(item, item.format).finally(() => {
         transfers.current--;
         queue.current.shift()?.();
       });
     };
-    if(transfers.current < MAX_CONCURRENT_TRANSFERS) run();
+    if (transfers.current < MAX_CONCURRENT_TRANSFERS) run();
     else queue.current.push(run);
   };
 
@@ -409,10 +414,7 @@ export function UploadForm({
 
   const removeItem = (clientItemId: string) => {
     const item = items.find((i) => i.clientItemId === clientItemId);
-    if (item && item.status === "UPLOADING") {
-      alert("Cannot remove a file while upload is in progress.");
-      return;
-    }
+    if (item && ["UPLOADING", "PREPARING", "VERIFYING"].includes(item.status)) return;
     submissionKeyRef.current = null;
     setItems((prev) => prev.filter((i) => i.clientItemId !== clientItemId));
   };
@@ -500,7 +502,9 @@ export function UploadForm({
       <div className="border-2 border-ink bg-paper p-8 shadow-[4px_4px_0px_0px_rgba(13,13,13,1)] space-y-6">
         <div className="flex items-center space-x-3 text-ink">
           <span className="text-2xl font-black text-rejection-red">&#10003;</span>
-          <h2 className="font-heading text-2xl font-black uppercase tracking-wider">Submission Complete</h2>
+          <h2 className="font-heading text-2xl font-black uppercase tracking-wider">
+            Submission Complete
+          </h2>
         </div>
         <p className="text-xs text-ink/80">
           Your campaign deliverables have been securely processed into the CampaignOS registry.
@@ -548,7 +552,10 @@ export function UploadForm({
             MAX ITEMS: <span className="font-bold text-ink">{request.maxItems}</span>
           </div>
           <div>
-            EXPIRY: <span className="font-bold text-ink">{new Date(request.expiresAt).toLocaleDateString()}</span>
+            EXPIRY:{" "}
+            <span className="font-bold text-ink">
+              {new Date(request.expiresAt).toLocaleDateString()}
+            </span>
           </div>
           <div>
             TARGETING: <span className="font-bold text-ink">{request.targetingMode}</span>
@@ -558,7 +565,9 @@ export function UploadForm({
 
       {/* Allowed formats guidance */}
       <div className="border border-ink/30 bg-paper/50 p-4 text-xs">
-        <span className="font-heading font-bold uppercase text-ink/70 block mb-2">Accepted Formats:</span>
+        <span className="font-heading font-bold uppercase text-ink/70 block mb-2">
+          Accepted Formats:
+        </span>
         <div className="flex flex-wrap gap-2">
           {ALLOWED_FORMATS_DISPLAY.map((fmt) => (
             <span
@@ -571,6 +580,7 @@ export function UploadForm({
         </div>
       </div>
 
+      {!ready && <p role="status">Restoring upload session…</p>}
       {/* Upload Rows */}
       <fieldset disabled={!ready || isSubmittingFinalize} className="min-w-0 space-y-4">
         <div className="flex items-center justify-between">
@@ -621,13 +631,17 @@ export function UploadForm({
               if (e.dataTransfer.files) handleFilesSelected(e.dataTransfer.files);
             }}
             className={`border-2 border-dashed p-8 text-center cursor-pointer transition-colors ${
-              isDragging ? "border-rejection-red bg-cream" : "border-ink/30 bg-paper hover:border-ink"
+              isDragging
+                ? "border-rejection-red bg-cream"
+                : "border-ink/30 bg-paper hover:border-ink"
             }`}
           >
             <p className="font-heading text-sm font-bold uppercase text-ink">
               Click or drag & drop artwork files here to begin
             </p>
-            <p className="text-xs text-ink/60 mt-1">Direct upload to private storage (max 3 concurrent transfers)</p>
+            <p className="text-xs text-ink/60 mt-1">
+              Direct upload to private storage (max 3 concurrent transfers)
+            </p>
           </div>
         )}
 
@@ -642,7 +656,11 @@ export function UploadForm({
               </span>
               <button
                 type="button"
-                disabled={item.status==="PREPARING" || item.status==="UPLOADING" || item.status==="VERIFYING"}
+                disabled={
+                  item.status === "PREPARING" ||
+                  item.status === "UPLOADING" ||
+                  item.status === "VERIFYING"
+                }
                 onClick={() => removeItem(item.clientItemId)}
                 className="cursor-pointer text-xs text-rejection-red hover:underline"
               >
@@ -652,7 +670,9 @@ export function UploadForm({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-heading font-bold uppercase text-ink mb-1">Display Name *</label>
+                <label className="block font-heading font-bold uppercase text-ink mb-1">
+                  Display Name *
+                </label>
                 <input
                   type="text"
                   value={item.name}
@@ -663,7 +683,9 @@ export function UploadForm({
               </div>
 
               <div>
-                <label className="block font-heading font-bold uppercase text-ink mb-1">Kind / Category *</label>
+                <label className="block font-heading font-bold uppercase text-ink mb-1">
+                  Kind / Category *
+                </label>
                 <input
                   type="text"
                   value={item.kind}
@@ -675,8 +697,12 @@ export function UploadForm({
 
               {item.type === "EXTERNAL_URL" && (
                 <div className="sm:col-span-2">
-                  <label className="block font-heading font-bold uppercase text-ink mb-1">External HTTP or HTTPS URL *</label>
-                  {item.externalUrl && !isExternalHttpUrl(item.externalUrl.trim()) && <p role="alert">Enter a public HTTP or HTTPS link without credentials.</p>}
+                  <label className="block font-heading font-bold uppercase text-ink mb-1">
+                    External HTTP or HTTPS URL *
+                  </label>
+                  {item.externalUrl && !isExternalHttpUrl(item.externalUrl.trim()) && (
+                    <p role="alert">Enter a public HTTP or HTTPS link without credentials.</p>
+                  )}
                   <input
                     type="url"
                     placeholder="https://example.com/asset.png"
@@ -689,7 +715,9 @@ export function UploadForm({
               )}
 
               <div>
-                <label className="block font-heading font-bold uppercase text-ink mb-1">Label (Optional)</label>
+                <label className="block font-heading font-bold uppercase text-ink mb-1">
+                  Label (Optional)
+                </label>
                 <input
                   type="text"
                   value={item.label}
@@ -700,10 +728,17 @@ export function UploadForm({
 
               <label className="block font-heading font-bold uppercase text-ink">
                 Purpose / variant (optional)
-                <input type="text" value={item.variant} onChange={(e)=>updateItem(item.clientItemId,{variant:e.target.value})} className="mt-1 w-full border border-ink bg-cream p-1.5 font-sans font-normal" />
+                <input
+                  type="text"
+                  value={item.variant}
+                  onChange={(e) => updateItem(item.clientItemId, { variant: e.target.value })}
+                  className="mt-1 w-full border border-ink bg-cream p-1.5 font-sans font-normal"
+                />
               </label>
               <div>
-                <label className="block font-heading font-bold uppercase text-ink mb-1">Notes (Optional)</label>
+                <label className="block font-heading font-bold uppercase text-ink mb-1">
+                  Notes (Optional)
+                </label>
                 <input
                   type="text"
                   value={item.notes}
@@ -717,19 +752,39 @@ export function UploadForm({
             {item.type === "FILE" && (
               <div className="pt-2 border-t border-ink/10 flex items-center justify-between font-mono text-[11px]">
                 <div className="flex items-center space-x-2">
-                  {item.status === "VERIFIED" && <span className="text-green-700 font-bold">&#10003; VERIFIED</span>}
-                  {item.status === "UPLOADING" && (
-                    <span className="text-blue-700 font-bold">Uploading {item.uploadProgress}%...</span>
+                  {item.status === "VERIFIED" && (
+                    <span className="text-green-700 font-bold">&#10003; VERIFIED</span>
                   )}
-                  {item.status === "VERIFYING" && <span className="text-amber-700 font-bold">Inspecting bytes...</span>}
-                  {item.status === "PREPARING" && <span className="text-ink/60">Reserving slot...</span>}
+                  {item.status === "UPLOADING" && (
+                    <span className="text-blue-700 font-bold">
+                      Uploading {item.uploadProgress}%...
+                    </span>
+                  )}
+                  {item.status === "VERIFYING" && (
+                    <span className="text-amber-700 font-bold">Inspecting bytes...</span>
+                  )}
+                  {item.status === "PREPARING" && (
+                    <span className="text-ink/60">Reserving slot...</span>
+                  )}
                   {item.status === "REJECTED" && (
-                    <span className="text-rejection-red font-bold">REJECTED ({item.failureCode})</span>
+                    <span className="text-rejection-red font-bold">
+                      REJECTED ({item.failureCode})
+                    </span>
                   )}
                   {item.status === "ERROR" && (
                     <div className="flex items-center gap-2">
-                      <span className="text-rejection-red font-bold">{item.errorMessage || "Error"}</span>
-                      {item.file && <button type="button" className="border border-ink px-2 py-1" onClick={()=>enqueueUpload(item)}>Retry upload</button>}
+                      <span className="text-rejection-red font-bold">
+                        {item.errorMessage || "Error"}
+                      </span>
+                      {item.file && (
+                        <button
+                          type="button"
+                          className="border border-ink px-2 py-1"
+                          onClick={() => enqueueUpload(item)}
+                        >
+                          Retry upload
+                        </button>
+                      )}
                       {item.fileId && (
                         <button
                           type="button"
@@ -752,7 +807,10 @@ export function UploadForm({
       </fieldset>
 
       {finalizeError && (
-        <div role="alert" className="border-2 border-blood-red bg-paper p-4 font-mono text-xs text-rejection-red">
+        <div
+          role="alert"
+          className="border-2 border-blood-red bg-paper p-4 font-mono text-xs text-rejection-red"
+        >
           {finalizeError}
         </div>
       )}

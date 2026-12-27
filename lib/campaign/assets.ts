@@ -379,7 +379,15 @@ export async function getAssetById(
         where: { id },
         include: {
           revisions: {
-            include: { representations: {include:{uploadFile: options.derivative ? {select:{status:true,verifiedAt:true}} : false}} },
+            include: {
+              representations: {
+                include: {
+                  uploadFile: options.derivative
+                    ? { select: { status: true, verifiedAt: true } }
+                    : false,
+                },
+              },
+            },
           },
         },
       }),
@@ -429,7 +437,9 @@ export async function getAssetById(
     const selectedRevision =
       options.selection?.revisionId != null
         ? detail.revisions.find((revision) => revision.id === options.selection?.revisionId)
-        : detail.revisions.find((revision) => revision.revisionNumber === detail.latestRevisionNumber);
+        : detail.revisions.find(
+            (revision) => revision.revisionNumber === detail.latestRevisionNumber,
+          );
 
     if (options.selection?.revisionId != null && !selectedRevision) {
       return fail("VALIDATION_ERROR", "The requested revision does not belong to this asset.", {
@@ -455,24 +465,28 @@ export async function getAssetById(
           createdAt: representation.createdAt,
         }),
       );
-      detail.selection = selectRepresentation(
-        candidates,
-        options.selection,
-        selectedRevision.id,
-      );
+      detail.selection = selectRepresentation(candidates, options.selection, selectedRevision.id);
     }
 
     if (options.derivative) {
-      const requestedId = options.derivative.representationId ??
-        (detail.selection ? detail.selection.matchedRepresentationId : detail.primaryRepresentationId);
-      const source = item.revisions.flatMap(revision=>revision.representations)
-        .find(rep=>rep.id===requestedId);
+      const requestedId =
+        options.derivative.representationId ??
+        (detail.selection
+          ? detail.selection.matchedRepresentationId
+          : detail.primaryRepresentationId);
+      const source = item.revisions
+        .flatMap((revision) => revision.representations)
+        .find((rep) => rep.id === requestedId);
       if (!source) return fail("NOT_FOUND", "No matching representation on this asset.");
       const eligibility = isEligibleDerivativeSource(source);
       if (!eligibility.ok) {
-        return fail(eligibility.code === "SOURCE_TOO_LARGE" ? "UPLOAD_LIMIT_EXCEEDED" : "VALIDATION_ERROR", eligibility.message, {
-          representationId: [eligibility.message],
-        });
+        return fail(
+          eligibility.code === "SOURCE_TOO_LARGE" ? "UPLOAD_LIMIT_EXCEEDED" : "VALIDATION_ERROR",
+          eligibility.message,
+          {
+            representationId: [eligibility.message],
+          },
+        );
       }
 
       try {
@@ -573,7 +587,8 @@ export async function listAssets(
     return handleServiceError(parsed.error);
   }
 
-  const { status, kind, search, storageType, tags, missingVectorMaster, limit, offset } = parsed.data;
+  const { status, kind, search, storageType, tags, missingVectorMaster, limit, offset } =
+    parsed.data;
 
   try {
     const prisma = getPrisma();
@@ -659,20 +674,12 @@ export async function listAssets(
       where.id = { in: matchingIds };
     }
 
-    // Optional missing-vector filter, evaluated on the LATEST revision only and
-    // applied before pagination so totals use the same predicate. An asset with
-    // no vector master anywhere (the common case) is never filtered out.
-    if (missingVectorMaster === true) {
+    // Intersect with any tag constraint before counting and paging.
+    if (missingVectorMaster !== undefined) {
       const withMaster = await listAssetIdsWithLatestRevisionVectorMaster();
-      if (withMaster.length > 0) {
-        const excluded = new Set(withMaster);
-        const existingIn = (where.id as { in?: string[] } | undefined)?.in;
-        if (Array.isArray(existingIn)) {
-          where.id = { in: existingIn.filter((id) => !excluded.has(id)) };
-        } else {
-          where.id = { notIn: withMaster };
-        }
-      }
+      where.AND = {
+        id: missingVectorMaster ? { notIn: withMaster } : { in: withMaster },
+      };
     }
 
     const [items, total] = await Promise.all([

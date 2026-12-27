@@ -24,8 +24,11 @@ import {
  */
 
 const identifier = z.string().min(1).max(200);
-const internalPayload = z.object({fileId:identifier,requestId:identifier}).strict();
-const transferPayload = z.union([internalPayload, z.object({fileId:identifier,uploadToken:z.string().refine(isRawUploadToken)}).strict()]);
+const internalPayload = z.object({ fileId: identifier, requestId: identifier }).strict();
+const transferPayload = z.union([
+  internalPayload,
+  z.object({ fileId: identifier, uploadToken: z.string().refine(isRawUploadToken) }).strict(),
+]);
 
 const MAX_BLOB_BODY_BYTES = 32_768;
 

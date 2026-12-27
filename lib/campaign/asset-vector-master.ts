@@ -31,7 +31,7 @@ export interface VectorMasterCandidate {
   storageType: string;
   mimeType: string | null;
   uploadFileId?: string | null;
-  uploadFile?: {status: string; verifiedAt: Date | null} | null;
+  uploadFile?: { status: string; verifiedAt: Date | null } | null;
   byteSize?: bigint | number | null;
 }
 
@@ -45,7 +45,8 @@ export function isEligibleVectorMasterSource(candidate: VectorMasterCandidate): 
     candidate.storageType === "BLOB" &&
     candidate.mimeType === "image/svg+xml" &&
     (candidate.uploadFileId ?? null) !== null &&
-    candidate.uploadFile?.status === "ATTACHED" && candidate.uploadFile.verifiedAt != null &&
+    candidate.uploadFile?.status === "ATTACHED" &&
+    candidate.uploadFile.verifiedAt != null &&
     (candidate.byteSize ?? null) !== null
   );
 }
@@ -66,9 +67,13 @@ function mapVectorMasterError(error: unknown): ServiceResult<never> {
     case "REPRESENTATION_NOT_FOUND":
       return fail("NOT_FOUND", "Representation not found.");
     case "TARGET_MISMATCH":
-      return fail("VALIDATION_ERROR", "The representation does not belong to the requested revision.", {
-        representationId: ["Must belong to assetRevisionId."],
-      });
+      return fail(
+        "VALIDATION_ERROR",
+        "The representation does not belong to the requested revision.",
+        {
+          representationId: ["Must belong to assetRevisionId."],
+        },
+      );
     case "INELIGIBLE_VECTOR_SOURCE":
       return fail(
         "VALIDATION_ERROR",
@@ -84,7 +89,10 @@ function mapVectorMasterError(error: unknown): ServiceResult<never> {
       );
     default:
       if (message.startsWith("Invariant")) {
-        return fail("INTERNAL_ERROR", "The vector-master designation could not be applied consistently.");
+        return fail(
+          "INTERNAL_ERROR",
+          "The vector-master designation could not be applied consistently.",
+        );
       }
       return handleServiceError(error);
   }
@@ -139,7 +147,7 @@ export async function setAssetVectorMaster(
             storageType: true,
             mimeType: true,
             uploadFileId: true,
-            uploadFile: { select: {status:true, verifiedAt:true} },
+            uploadFile: { select: { status: true, verifiedAt: true } },
             byteSize: true,
           },
         });

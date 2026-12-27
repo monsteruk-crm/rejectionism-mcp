@@ -18,7 +18,10 @@ type HandleUploadArgs = {
     pathname: string,
     clientPayload?: string,
   ) => Promise<Record<string, unknown>>;
-  onUploadCompleted?: (args: { blob: { pathname: string }; tokenPayload?: string }) => Promise<void>;
+  onUploadCompleted?: (args: {
+    blob: { pathname: string };
+    tokenPayload?: string;
+  }) => Promise<void>;
 };
 
 const sdk = vi.hoisted(() => ({
@@ -121,7 +124,9 @@ describe("Vercel Blob client upload bridge", () => {
       JSON.stringify({ uploadToken: RAW_TOKEN, fileId: FILE_ID }),
     );
 
-    expect(storage.authorizeUploadFileTransfer).toHaveBeenCalledWith(RAW_TOKEN, { fileId: FILE_ID });
+    expect(storage.authorizeUploadFileTransfer).toHaveBeenCalledWith(RAW_TOKEN, {
+      fileId: FILE_ID,
+    });
     expect(result).toMatchObject({
       allowedContentTypes: ["image/png"],
       maximumSizeInBytes: 1024,
@@ -129,7 +134,10 @@ describe("Vercel Blob client upload bridge", () => {
       allowOverwrite: false,
     });
     // The SDK token payload carries only identifiers, never the raw capability.
-    expect(JSON.parse(String(result.tokenPayload))).toEqual({ requestId: REQUEST_ID, fileId: FILE_ID });
+    expect(JSON.parse(String(result.tokenPayload))).toEqual({
+      requestId: REQUEST_ID,
+      fileId: FILE_ID,
+    });
   });
 
   it("rejects token generation when the client pathname differs from the reservation", async () => {
@@ -146,12 +154,18 @@ describe("Vercel Blob client upload bridge", () => {
   });
 
   it("rejects token generation without an Origin or from a cross-origin caller", async () => {
-    const response = await callRoute({ type: "blob.generate-client-token" }, { origin: "https://evil.example" });
+    const response = await callRoute(
+      { type: "blob.generate-client-token" },
+      { origin: "https://evil.example" },
+    );
     expect(response.status).toBe(200);
     const args = sdk.captured!;
 
     await expect(
-      args.onBeforeGenerateToken(BLOB_PATHNAME, JSON.stringify({ uploadToken: RAW_TOKEN, fileId: FILE_ID })),
+      args.onBeforeGenerateToken(
+        BLOB_PATHNAME,
+        JSON.stringify({ uploadToken: RAW_TOKEN, fileId: FILE_ID }),
+      ),
     ).rejects.toThrow(/Cross-origin/);
     expect(storage.authorizeUploadFileTransfer).not.toHaveBeenCalled();
   });
@@ -160,8 +174,12 @@ describe("Vercel Blob client upload bridge", () => {
     await callRoute({ type: "blob.generate-client-token" });
     const args = sdk.captured!;
 
-    await expect(args.onBeforeGenerateToken(BLOB_PATHNAME, undefined)).rejects.toThrow(/Missing clientPayload/);
-    await expect(args.onBeforeGenerateToken(BLOB_PATHNAME, "{not-json")).rejects.toThrow(/Invalid clientPayload/);
+    await expect(args.onBeforeGenerateToken(BLOB_PATHNAME, undefined)).rejects.toThrow(
+      /Missing clientPayload/,
+    );
+    await expect(args.onBeforeGenerateToken(BLOB_PATHNAME, "{not-json")).rejects.toThrow(
+      /Invalid clientPayload/,
+    );
     await expect(
       args.onBeforeGenerateToken(BLOB_PATHNAME, JSON.stringify({ uploadToken: RAW_TOKEN })),
     ).rejects.toThrow(/Invalid fileId/);
@@ -169,10 +187,17 @@ describe("Vercel Blob client upload bridge", () => {
   });
 
   it("rejects mixed credentials and extra callback properties before service access", async () => {
-    await callRoute({type:"blob.generate-client-token"});
-    const mixed = JSON.stringify({requestId: REQUEST_ID,fileId: FILE_ID,uploadToken: RAW_TOKEN});
-    await expect(sdk.captured!.onBeforeGenerateToken(BLOB_PATHNAME,mixed)).rejects.toThrow();
-    await sdk.captured!.onUploadCompleted!({blob:{pathname:BLOB_PATHNAME},tokenPayload:mixed});
+    await callRoute({ type: "blob.generate-client-token" });
+    const mixed = JSON.stringify({
+      requestId: REQUEST_ID,
+      fileId: FILE_ID,
+      uploadToken: RAW_TOKEN,
+    });
+    await expect(sdk.captured!.onBeforeGenerateToken(BLOB_PATHNAME, mixed)).rejects.toThrow();
+    await sdk.captured!.onUploadCompleted!({
+      blob: { pathname: BLOB_PATHNAME },
+      tokenPayload: mixed,
+    });
     expect(storage.authorizeUploadFileTransfer).not.toHaveBeenCalled();
     expect(storage.authorizeUploadFileTransferByRequestId).not.toHaveBeenCalled();
     expect(storage.loadUploadFileForCallback).not.toHaveBeenCalled();
@@ -209,12 +234,18 @@ describe("Vercel Blob client upload bridge", () => {
     const args = sdk.captured!;
 
     await expect(
-      args.onBeforeGenerateToken(BLOB_PATHNAME, JSON.stringify({ uploadToken: RAW_TOKEN, fileId: FILE_ID })),
+      args.onBeforeGenerateToken(
+        BLOB_PATHNAME,
+        JSON.stringify({ uploadToken: RAW_TOKEN, fileId: FILE_ID }),
+      ),
     ).rejects.toThrow(/revoked/i);
   });
 
   it("verifies only the attested reservation on the completion callback", async () => {
-    const response = await callRoute({ type: "blob.upload-completed", blob: { pathname: BLOB_PATHNAME } });
+    const response = await callRoute({
+      type: "blob.upload-completed",
+      blob: { pathname: BLOB_PATHNAME },
+    });
     expect(response.status).toBe(200);
     const args = sdk.captured!;
     expect(typeof args.onUploadCompleted).toBe("function");
@@ -229,7 +260,10 @@ describe("Vercel Blob client upload bridge", () => {
       tokenPayload: JSON.stringify({ requestId: REQUEST_ID, fileId: FILE_ID }),
     });
 
-    expect(storage.loadUploadFileForCallback).toHaveBeenCalledWith({ requestId: REQUEST_ID, fileId: FILE_ID });
+    expect(storage.loadUploadFileForCallback).toHaveBeenCalledWith({
+      requestId: REQUEST_ID,
+      fileId: FILE_ID,
+    });
     expect(storage.inspectAndVerifyUploadFile).toHaveBeenCalledWith(REQUEST_ID, FILE_ID);
   });
 
@@ -240,10 +274,16 @@ describe("Vercel Blob client upload bridge", () => {
 
     await onCompleted({ blob: { pathname: BLOB_PATHNAME }, tokenPayload: undefined });
     await onCompleted({ blob: { pathname: BLOB_PATHNAME }, tokenPayload: "{bad-json" });
-    await onCompleted({ blob: { pathname: BLOB_PATHNAME }, tokenPayload: JSON.stringify({ requestId: REQUEST_ID }) });
+    await onCompleted({
+      blob: { pathname: BLOB_PATHNAME },
+      tokenPayload: JSON.stringify({ requestId: REQUEST_ID }),
+    });
     expect(storage.loadUploadFileForCallback).not.toHaveBeenCalled();
 
-    storage.loadUploadFileForCallback.mockResolvedValue({ ok: false as const, error: { code: "NOT_FOUND" } });
+    storage.loadUploadFileForCallback.mockResolvedValue({
+      ok: false as const,
+      error: { code: "NOT_FOUND" },
+    });
     await onCompleted({
       blob: { pathname: BLOB_PATHNAME },
       tokenPayload: JSON.stringify({ requestId: REQUEST_ID, fileId: FILE_ID }),
@@ -253,7 +293,11 @@ describe("Vercel Blob client upload bridge", () => {
     storage.loadUploadFileForCallback.mockReset();
     storage.loadUploadFileForCallback.mockResolvedValue({
       ok: true as const,
-      data: { requestId: REQUEST_ID, fileId: FILE_ID, blobPathname: "uploads/internal/2026/01/other.png" },
+      data: {
+        requestId: REQUEST_ID,
+        fileId: FILE_ID,
+        blobPathname: "uploads/internal/2026/01/other.png",
+      },
     });
     await onCompleted({
       blob: { pathname: BLOB_PATHNAME },

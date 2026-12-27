@@ -39,7 +39,7 @@ function row(overrides: Record<string, unknown> = {}) {
     byteSize: 2048,
     blobPathname: `campaignos/uploads/req/${REP_ID}.png`,
     checksumSha256: null,
-    uploadFile: {status:"ATTACHED",verifiedAt:new Date()},
+    uploadFile: { status: "ATTACHED", verifiedAt: new Date() },
     uploadFileId: "file_1",
     sourceFilename: "logo.png",
     ...overrides,
@@ -59,9 +59,12 @@ function request(query: string, authenticated = true): NextRequest {
   if (authenticated) {
     headers.set("authorization", `Bearer ${PASSWORD}`);
   }
-  return new NextRequest(`http://localhost:3000/api/assets/representations/${REP_ID}/derivative?${query}`, {
-    headers,
-  });
+  return new NextRequest(
+    `http://localhost:3000/api/assets/representations/${REP_ID}/derivative?${query}`,
+    {
+      headers,
+    },
+  );
 }
 
 async function callRoute(req: NextRequest) {
@@ -107,7 +110,7 @@ describe("resized-copy route", () => {
     expect(response.headers.get("Content-Type")).toBe("image/png");
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
-    expect(response.headers.get("Content-Disposition")).toContain("logo-32x24.png");
+    expect(response.headers.get("Content-Disposition")).toMatch(/^attachment;.*logo-32x24\.png/);
 
     const bytes = Buffer.from(await response.arrayBuffer());
     const metadata = await sharp(bytes).metadata();
@@ -135,7 +138,9 @@ describe("resized-copy route", () => {
     const svg = await callRoute(request("format=png&width=32"));
     expect(svg.status).toBe(422);
 
-    prismaMock.assetRepresentation.findUnique.mockResolvedValue(row({ storageType: "EXTERNAL_URL" }));
+    prismaMock.assetRepresentation.findUnique.mockResolvedValue(
+      row({ storageType: "EXTERNAL_URL" }),
+    );
     const external = await callRoute(request("format=png&width=32"));
     expect(external.status).toBe(422);
 
@@ -155,9 +160,13 @@ describe("resized-copy route", () => {
 
   it("refuses bytes that do not match the verified format", async () => {
     prismaMock.assetRepresentation.findUnique.mockResolvedValue(row());
-    providerMock.readSmallFile.mockResolvedValue(await sharp({
-      create: { width: 8, height: 8, channels: 3, background: { r: 1, g: 2, b: 3 } },
-    }).jpeg().toBuffer());
+    providerMock.readSmallFile.mockResolvedValue(
+      await sharp({
+        create: { width: 8, height: 8, channels: 3, background: { r: 1, g: 2, b: 3 } },
+      })
+        .jpeg()
+        .toBuffer(),
+    );
 
     const response = await callRoute(request("format=png&width=4"));
     expect(response.status).toBe(422);

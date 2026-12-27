@@ -37,7 +37,7 @@ const ELIGIBLE_SOURCE = {
   byteSize: 4096,
   blobPathname: "campaignos/uploads/req_1/file_1.png",
   checksumSha256: null,
-    uploadFile: {status:"ATTACHED",verifiedAt:new Date()},
+  uploadFile: { status: "ATTACHED", verifiedAt: new Date() },
   uploadFileId: "file_1",
 };
 
@@ -52,12 +52,25 @@ describe("derivative source eligibility", () => {
   });
 
   it("refuses external links, SVG, PDF and unverified rows", () => {
-    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, storageType: "EXTERNAL_URL" }).ok).toBe(false);
-    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "image/svg+xml" }).ok).toBe(false);
-    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "application/pdf" }).ok).toBe(false);
-    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "application/zip" }).ok).toBe(false);
+    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, storageType: "EXTERNAL_URL" }).ok).toBe(
+      false,
+    );
+    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "image/svg+xml" }).ok).toBe(
+      false,
+    );
+    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "application/pdf" }).ok).toBe(
+      false,
+    );
+    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "application/zip" }).ok).toBe(
+      false,
+    );
     expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, uploadFileId: null }).ok).toBe(false);
-    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, uploadFile: {status:"ATTACHED", verifiedAt:null} }).ok).toBe(false);
+    expect(
+      isEligibleDerivativeSource({
+        ...ELIGIBLE_SOURCE,
+        uploadFile: { status: "ATTACHED", verifiedAt: null },
+      }).ok,
+    ).toBe(false);
     expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, blobPathname: null }).ok).toBe(false);
   });
 
@@ -75,7 +88,11 @@ describe("derivative source eligibility", () => {
 
 describe("derivative planning", () => {
   it("builds an authenticated path with only the supplied dimensions", () => {
-    const plan = buildDerivativePlan("rep_1", { format: "webp", width: 512 }, "https://campaignos.example");
+    const plan = buildDerivativePlan(
+      "rep_1",
+      { format: "webp", width: 512 },
+      "https://campaignos.example",
+    );
     expect(plan.path).toBe("/api/assets/representations/rep_1/derivative?format=webp&width=512");
     expect(plan.url).toBe(
       "https://campaignos.example/api/assets/representations/rep_1/derivative?format=webp&width=512",

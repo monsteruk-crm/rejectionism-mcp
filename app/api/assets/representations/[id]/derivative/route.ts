@@ -110,7 +110,11 @@ export async function GET(
   // rather than decoded.
   const detected = await detectMimeTypeFromBytes(source);
   if (detected === null || detected !== representation.mimeType) {
-    return errorJson("UNSUPPORTED_SOURCE", "The stored file does not match its verified format.", 422);
+    return errorJson(
+      "UNSUPPORTED_SOURCE",
+      "The stored file does not match its verified format.",
+      422,
+    );
   }
 
   let rendered;
@@ -122,14 +126,7 @@ export async function GET(
     });
   } catch (error) {
     if (error instanceof DerivativeError) {
-      const status =
-        error.code === "OUTPUT_TOO_LARGE"
-          ? 413
-          : error.code === "UNREADABLE_IMAGE"
-            ? 422
-            : error.code === "ANIMATED_OR_MULTIPAGE"
-              ? 422
-              : 422;
+      const status = error.code === "OUTPUT_TOO_LARGE" ? 413 : 422;
       return errorJson(error.code, error.message, status);
     }
     return errorJson("INTERNAL_ERROR", "The resized copy could not be generated.", 500);
@@ -145,7 +142,7 @@ export async function GET(
   const headers = new Headers();
   headers.set("Content-Type", info.mimeType);
   headers.set("Content-Length", String(rendered.bytes.byteLength));
-  headers.set("Content-Disposition", `inline; filename="${filename.replace(/[^\w.-]/g, "_")}"`);
+  headers.set("Content-Disposition", `attachment; filename="${filename.replace(/[^\w.-]/g, "_")}"`);
   headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "no-referrer");

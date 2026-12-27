@@ -76,7 +76,8 @@ export function AdminAssetUpload({
               requestId: data.requestId,
               requestDto: {
                 title: "Internal Admin Upload Session",
-                instructions: "Files uploaded here will be processed directly into the asset register.",
+                instructions:
+                  "Files uploaded here will be processed directly into the asset register.",
                 expiresAt: data.expiresAt,
                 maxItems: data.maxItems,
                 targetingMode: data.targetingMode,
@@ -180,13 +181,18 @@ export function AdminAssetUpload({
               Active Internal Upload Session // ID: #{activeSession.requestId.slice(-8)}
             </p>
             <p className="font-sans text-xs text-ink/70">
-              Files uploaded here will be processed directly into the asset register without creating a public capability link.
+              Files uploaded here will be processed directly into the asset register without
+              creating a public capability link.
             </p>
           </div>
           <button
             type="button"
             onClick={() => {
-              if (confirm("Reset current upload session view? Any active session will remain available in history.")) {
+              if (
+                confirm(
+                  "Reset current upload session view? Any active session will remain available in history.",
+                )
+              ) {
                 setActiveSession(null);
               }
             }}
@@ -213,8 +219,8 @@ export function AdminAssetUpload({
       </h2>
 
       <p className="mt-3 font-sans text-xs text-ink/80">
-        Specify how incoming uploaded files and external links should be registered in the
-        system. Internal sessions use your active admin session and create no public capability URLs.
+        Specify how incoming uploaded files and external links should be registered in the system.
+        Internal sessions use your active admin session and create no public capability URLs.
       </p>
 
       {initError && (
@@ -225,118 +231,128 @@ export function AdminAssetUpload({
 
       {initialTarget ? (
         <div className="mt-4 border-2 border-ink bg-cream p-4">
-          <strong>{initialTarget.assetLabel} · {initialTarget.revisionLabel}</strong>
-          <p className="mt-2 text-sm">Files and links will be added to this revision. Existing files will be kept.</p>
+          <strong>
+            {initialTarget.assetLabel} · {initialTarget.revisionLabel}
+          </strong>
+          <p className="mt-2 text-sm">
+            Files and links will be added to this revision. Existing files will be kept.
+          </p>
         </div>
-      ) : (      <div className="mt-6 space-y-4">
-        {/* Option 1 */}
-        <label
-          className={`flex cursor-pointer items-start gap-3 border-2 p-4 transition-colors ${
-            groupingMode === "NEW_ASSETS"
-              ? "border-ink bg-cream shadow-[2px_2px_0px_0px_rgba(13,13,13,1)]"
-              : "border-ink/30 bg-paper hover:border-ink"
-          }`}
-        >
-          <input
-            type="radio"
-            name="groupingMode"
-            value="NEW_ASSETS"
-            checked={groupingMode === "NEW_ASSETS"}
-            onChange={() => setGroupingMode("NEW_ASSETS")}
-            className="mt-1"
-          />
-          <div>
-            <p className="font-heading text-sm font-bold uppercase text-ink">
-              1. Separate New Assets
-            </p>
-            <p className="mt-1 font-sans text-xs text-ink/70">
-              Each uploaded file or link creates a brand new independent Asset with revision 1.
-            </p>
-          </div>
-        </label>
+      ) : (
+        <div className="mt-6 space-y-4">
+          {/* Option 1 */}
+          <label
+            className={`flex cursor-pointer items-start gap-3 border-2 p-4 transition-colors ${
+              groupingMode === "NEW_ASSETS"
+                ? "border-ink bg-cream shadow-[2px_2px_0px_0px_rgba(13,13,13,1)]"
+                : "border-ink/30 bg-paper hover:border-ink"
+            }`}
+          >
+            <input
+              type="radio"
+              name="groupingMode"
+              value="NEW_ASSETS"
+              checked={groupingMode === "NEW_ASSETS"}
+              onChange={() => setGroupingMode("NEW_ASSETS")}
+              className="mt-1"
+            />
+            <div>
+              <p className="font-heading text-sm font-bold uppercase text-ink">
+                1. Separate New Assets
+              </p>
+              <p className="mt-1 font-sans text-xs text-ink/70">
+                Each uploaded file or link creates a brand new independent Asset with revision 1.
+              </p>
+            </div>
+          </label>
 
-        {/* Option 2 */}
-        <label
-          className={`flex cursor-pointer items-start gap-3 border-2 p-4 transition-colors ${
-            groupingMode === "NEW_REVISION"
-              ? "border-ink bg-cream shadow-[2px_2px_0px_0px_rgba(13,13,13,1)]"
-              : "border-ink/30 bg-paper hover:border-ink"
-          }`}
-        >
-          <input
-            type="radio"
-            name="groupingMode"
-            value="NEW_REVISION"
-            checked={groupingMode === "NEW_REVISION"}
-            onChange={() => setGroupingMode("NEW_REVISION")}
-            className="mt-1"
-          />
-          <div className="flex-1">
-            <p className="font-heading text-sm font-bold uppercase text-ink">
-              2. New Revision of One Asset
-            </p>
-            <p className="mt-1 font-sans text-xs text-ink/70">
-              All uploaded files will be combined into a single newly created revision on an
-              existing asset.
-            </p>
+          {/* Option 2 */}
+          <label
+            className={`flex cursor-pointer items-start gap-3 border-2 p-4 transition-colors ${
+              groupingMode === "NEW_REVISION"
+                ? "border-ink bg-cream shadow-[2px_2px_0px_0px_rgba(13,13,13,1)]"
+                : "border-ink/30 bg-paper hover:border-ink"
+            }`}
+          >
+            <input
+              type="radio"
+              name="groupingMode"
+              value="NEW_REVISION"
+              checked={groupingMode === "NEW_REVISION"}
+              onChange={() => setGroupingMode("NEW_REVISION")}
+              className="mt-1"
+            />
+            <div className="flex-1">
+              <p className="font-heading text-sm font-bold uppercase text-ink">
+                2. New Revision of One Asset
+              </p>
+              <p className="mt-1 font-sans text-xs text-ink/70">
+                All uploaded files will be combined into a single newly created revision on an
+                existing asset.
+              </p>
 
-            {groupingMode === "NEW_REVISION" && (
-              <div className="mt-3">
-                <EntityPicker
-                  label="Select Target Asset *"
-                  entityTypes={["ASSET"]}
-                  selectedItem={selectedAsset}
-                  onSelect={(item) => { setSelectedAsset(item);setSelectedRevision(null); }}
-                />
-              </div>
-            )}
-          </div>
-        </label>
+              {groupingMode === "NEW_REVISION" && (
+                <div className="mt-3">
+                  <EntityPicker
+                    label="Select Target Asset *"
+                    entityTypes={["ASSET"]}
+                    selectedItem={selectedAsset}
+                    onSelect={(item) => {
+                      setSelectedAsset(item);
+                      setSelectedRevision(null);
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </label>
 
-        {/* Option 3 */}
-        <label
-          className={`flex cursor-pointer items-start gap-3 border-2 p-4 transition-colors ${
-            groupingMode === "APPEND_REPRESENTATIONS"
-              ? "border-ink bg-cream shadow-[2px_2px_0px_0px_rgba(13,13,13,1)]"
-              : "border-ink/30 bg-paper hover:border-ink"
-          }`}
-        >
-          <input
-            type="radio"
-            name="groupingMode"
-            value="APPEND_REPRESENTATIONS"
-            checked={groupingMode === "APPEND_REPRESENTATIONS"}
-            onChange={() => setGroupingMode("APPEND_REPRESENTATIONS")}
-            className="mt-1"
-          />
-          <div className="flex-1">
-            <p className="font-heading text-sm font-bold uppercase text-ink">
-              3. Representations of One Revision
-            </p>
-            <p className="mt-1 font-sans text-xs text-ink/70">
-              All uploaded files will be appended as representations to a specific existing
-              revision.
-            </p>
+          {/* Option 3 */}
+          <label
+            className={`flex cursor-pointer items-start gap-3 border-2 p-4 transition-colors ${
+              groupingMode === "APPEND_REPRESENTATIONS"
+                ? "border-ink bg-cream shadow-[2px_2px_0px_0px_rgba(13,13,13,1)]"
+                : "border-ink/30 bg-paper hover:border-ink"
+            }`}
+          >
+            <input
+              type="radio"
+              name="groupingMode"
+              value="APPEND_REPRESENTATIONS"
+              checked={groupingMode === "APPEND_REPRESENTATIONS"}
+              onChange={() => setGroupingMode("APPEND_REPRESENTATIONS")}
+              className="mt-1"
+            />
+            <div className="flex-1">
+              <p className="font-heading text-sm font-bold uppercase text-ink">
+                3. Representations of One Revision
+              </p>
+              <p className="mt-1 font-sans text-xs text-ink/70">
+                All uploaded files will be appended as representations to a specific existing
+                revision.
+              </p>
 
-            {groupingMode === "APPEND_REPRESENTATIONS" && (
-              <div className="mt-3">
-                <EntityPicker
-                  label="Select Target Asset & Revision *"
-                  entityTypes={["ASSET"]}
-                  selectedItem={selectedAsset}
-                  onSelect={(item) => {
-                    setSelectedAsset(item);
-                    setSelectedRevision(null);
-                  }}
-                  allowRevisionSelection={true} requireRevision
-                  selectedRevision={selectedRevision}
-                  onSelectRevision={(rev) => setSelectedRevision(rev)}
-                />
-              </div>
-            )}
-          </div>
-        </label>
-      </div>)}
+              {groupingMode === "APPEND_REPRESENTATIONS" && (
+                <div className="mt-3">
+                  <EntityPicker
+                    label="Select Target Asset & Revision *"
+                    entityTypes={["ASSET"]}
+                    selectedItem={selectedAsset}
+                    onSelect={(item) => {
+                      setSelectedAsset(item);
+                      setSelectedRevision(null);
+                    }}
+                    allowRevisionSelection={true}
+                    requireRevision
+                    selectedRevision={selectedRevision}
+                    onSelectRevision={(rev) => setSelectedRevision(rev)}
+                  />
+                </div>
+              )}
+            </div>
+          </label>
+        </div>
+      )}
       <div className="mt-6 border-t border-ink/20 pt-4">
         <button
           type="button"

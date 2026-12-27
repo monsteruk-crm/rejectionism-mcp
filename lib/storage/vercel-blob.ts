@@ -36,9 +36,7 @@ function mapProviderError(error: unknown, pathname: string): never {
   if (error instanceof BlobNotFoundError) {
     throw new StorageUnavailableError(`Blob object not found: ${pathname}`);
   }
-  throw new StorageUnavailableError(
-    `Blob storage request failed while reading ${pathname}.`,
-  );
+  throw new StorageUnavailableError(`Blob storage request failed while reading ${pathname}.`);
 }
 
 async function collectPrefix(
@@ -69,9 +67,7 @@ async function collectPrefix(
     }
 
     if (truncated && mode === "small") {
-      throw new StorageUnavailableError(
-        "Blob object exceeds the maximum allowed full-read size.",
-      );
+      throw new StorageUnavailableError("Blob object exceeds the maximum allowed full-read size.");
     }
 
     const out = new Uint8Array(received);
@@ -181,4 +177,3 @@ export function getStorageProvider(): BlobStorageProvider {
   cachedProvider ??= createVercelBlobProvider();
   return cachedProvider;
 }
-

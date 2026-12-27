@@ -83,11 +83,7 @@ export interface UploadAuthorizationResult {
 }
 
 export type UploadFileInspectionStatus =
-  | "PENDING"
-  | "VERIFIED"
-  | "REJECTED"
-  | "ATTACHED"
-  | "DISCARDED";
+  "PENDING" | "VERIFIED" | "REJECTED" | "ATTACHED" | "DISCARDED";
 
 export interface UploadFileInspectionResult {
   fileId: string;
@@ -274,7 +270,10 @@ export async function authorizeUploadFileTransferByRequestId(
           throw new Error("NOT_FOUND");
         }
 
-        const effective = getEffectiveUploadRequestStatus(lockedRequest.status, lockedRequest.expiresAt);
+        const effective = getEffectiveUploadRequestStatus(
+          lockedRequest.status,
+          lockedRequest.expiresAt,
+        );
         if (effective === "SUBMITTED") {
           throw new Error("UPLOAD_ALREADY_SUBMITTED");
         }
@@ -390,9 +389,10 @@ export async function authorizeUploadFileTransfer(
  * server-owned pathname the callback must match. Callback data never creates
  * an Asset and never marks the request SUBMITTED.
  */
-export async function loadUploadFileForCallback(
-  payload: { requestId: string; fileId: string },
-): Promise<
+export async function loadUploadFileForCallback(payload: {
+  requestId: string;
+  fileId: string;
+}): Promise<
   ServiceResult<{
     requestId: string;
     fileId: string;
@@ -441,10 +441,7 @@ interface InspectionRow {
   };
 }
 
-async function loadInspectionRow(
-  tokenHash: string,
-  fileId: string,
-): Promise<InspectionRow | null> {
+async function loadInspectionRow(tokenHash: string, fileId: string): Promise<InspectionRow | null> {
   const client = getPrisma();
   const request = await client.uploadRequest.findFirst({
     where: { tokenHash, purpose: "CONTRIBUTOR" },
@@ -663,7 +660,10 @@ export async function inspectAndVerifyUploadFile(
       return fail("AUTH_NOT_CONFIGURED", error.message);
     }
     if (error instanceof StorageUnavailableError) {
-      return fail("STORAGE_UNAVAILABLE", "Blob storage is temporarily unavailable; retry verification.");
+      return fail(
+        "STORAGE_UNAVAILABLE",
+        "Blob storage is temporarily unavailable; retry verification.",
+      );
     }
     return mapUploadFileError(error);
   }
@@ -700,11 +700,7 @@ export async function verifyUploadFile(
 function mapUploadFileError(error: unknown): ServiceResult<never> {
   const message = error instanceof Error ? error.message : "";
 
-  if (
-    message === "NOT_FOUND" ||
-    message === "FILE_NOT_FOUND" ||
-    message === "TARGET_NOT_FOUND"
-  ) {
+  if (message === "NOT_FOUND" || message === "FILE_NOT_FOUND" || message === "TARGET_NOT_FOUND") {
     return fail("NOT_FOUND", "Upload file or request not found.");
   }
   if (message === "UPLOAD_ALREADY_SUBMITTED") {

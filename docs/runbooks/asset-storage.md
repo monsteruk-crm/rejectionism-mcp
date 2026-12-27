@@ -1,6 +1,6 @@
 # Asset Storage & Private Blob Runbook
 
-Updated: 2026-09-06.
+Updated: 2026-12-27.
 
 ---
 
@@ -8,11 +8,13 @@ Updated: 2026-09-06.
 
 CampaignOS requires a private Vercel Blob store token when handling file uploads.
 
-Configure the following environment variables in `.env` or Vercel project settings:
+Configure the following environment variables in `.env.local` or Vercel project settings. Check that the store is Private and that its token belongs to that store. The server uses `REJECTIONISM_BLOB_READ_WRITE_TOKEN` first and falls back to `BLOB_READ_WRITE_TOKEN`. The installed SDK uses the token to authenticate upload callbacks. This flow requires no separate webhook public key. Restart the local server after rotating credentials and verify a private read. Readiness checks configuration presence only.
 
 ```env
-# Server-only private Vercel Blob read/write token
-BLOB_READ_WRITE_TOKEN=vercel_blob_rw_xxxxxxxxxxxx
+# Private Vercel Blob store. The server uses the token and the CLI can use the ID.
+REJECTIONISM_BLOB_STORE_ID=store_example
+REJECTIONISM_BLOB_READ_WRITE_TOKEN=vercel_blob_rw_xxxxxxxxxxxx
+# Existing installs may use BLOB_READ_WRITE_TOKEN as a fallback.
 
 # PostgreSQL connection string for Prisma
 MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaignos

@@ -45,7 +45,11 @@ const ALL_ENTITY_TYPES: Array<{ label: string; value: OriginalEntityType }> = [
 
 const RELATION_TYPES: Array<{ label: string; value: EntityRelationType; description: string }> = [
   { label: "Relates To", value: "RELATES_TO", description: "General bilateral association" },
-  { label: "Uses Asset", value: "USES_ASSET", description: "Entity uses visual asset (target must be Asset)" },
+  {
+    label: "Uses Asset",
+    value: "USES_ASSET",
+    description: "Entity uses visual asset (target must be Asset)",
+  },
   { label: "Part Of", value: "PART_OF", description: "Entity belongs to another parent entity" },
 ];
 
@@ -162,7 +166,8 @@ export function EntityConnections({
               Relationships ({relationships.length})
             </h3>
             <p className="font-sans text-xs text-ink/70">
-              Directed links connecting work items, canon, decisions, assets, websites, content, and contacts.
+              Directed links connecting work items, canon, decisions, assets, websites, content, and
+              contacts.
             </p>
           </div>
           <button
@@ -188,19 +193,32 @@ export function EntityConnections({
               <form action={linkAction} className="space-y-3">
                 <input type="hidden" name="fromEntityType" value={entityType} />
                 <input type="hidden" name="fromEntityId" value={entityId} />
-                <input type="hidden" name="toEntityType" value={selectedTarget ? selectedTarget.entityType : targetType} />
-                <input type="hidden" name="toEntityId" value={selectedTarget ? selectedTarget.id : ""} />
+                <input
+                  type="hidden"
+                  name="toEntityType"
+                  value={selectedTarget ? selectedTarget.entityType : targetType}
+                />
+                <input
+                  type="hidden"
+                  name="toEntityId"
+                  value={selectedTarget ? selectedTarget.id : ""}
+                />
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="rel_type" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="rel_type"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Relationship Type *
                     </label>
                     <select
                       id="rel_type"
                       name="relationType"
                       value={relationType}
-                      onChange={(e) => handleRelationTypeChange(e.target.value as EntityRelationType)}
+                      onChange={(e) =>
+                        handleRelationTypeChange(e.target.value as EntityRelationType)
+                      }
                       className="mt-1 w-full border-2 border-ink bg-paper p-2 font-heading uppercase text-xs text-ink focus:outline-none"
                     >
                       {RELATION_TYPES.map((rt) => (
@@ -212,7 +230,10 @@ export function EntityConnections({
                   </div>
 
                   <div>
-                    <label htmlFor="to_entity_type" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="to_entity_type"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Target Entity Type *
                     </label>
                     <select
@@ -247,7 +268,10 @@ export function EntityConnections({
                 />
 
                 <div>
-                  <label htmlFor="rel_notes" className="block font-heading font-bold uppercase text-ink">
+                  <label
+                    htmlFor="rel_notes"
+                    className="block font-heading font-bold uppercase text-ink"
+                  >
                     Notes (Immutable)
                   </label>
                   <input
@@ -289,7 +313,10 @@ export function EntityConnections({
                 const otherType = isOutgoing ? rel.to.entityType : rel.from.entityType;
 
                 return (
-                  <div key={rel.id} className="py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div
+                    key={rel.id}
+                    className="py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="border border-ink/40 bg-cream px-1.5 py-0.5 font-heading text-[10px] font-bold uppercase text-ink">
@@ -299,7 +326,10 @@ export function EntityConnections({
                           {otherType.replace(/_/g, " ")}:
                         </span>
                         {otherHref ? (
-                          <Link href={otherHref} className="font-heading font-bold text-ink underline hover:text-rejection-red">
+                          <Link
+                            href={otherHref}
+                            className="font-heading font-bold text-ink underline hover:text-rejection-red"
+                          >
                             {otherTitle}
                           </Link>
                         ) : (
@@ -307,9 +337,7 @@ export function EntityConnections({
                         )}
                       </div>
                       {rel.notes && (
-                        <p className="mt-1 font-sans text-[11px] text-ink/70">
-                          {rel.notes}
-                        </p>
+                        <p className="mt-1 font-sans text-[11px] text-ink/70">{rel.notes}</p>
                       )}
                     </div>
 

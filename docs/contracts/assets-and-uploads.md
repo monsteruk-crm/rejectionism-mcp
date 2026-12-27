@@ -1,6 +1,6 @@
 # Assets, Revisions, Representations, and Upload Contracts
 
-Updated: 2026-09-06. Covers architectural contracts from ADR 0004 and upgrade plan Phases 2, 3, 5, 6, 7.
+Updated: 2026-12-27. Covers architectural contracts from ADR 0004 and upgrade plan Phases 2, 3, 5, 6, 7.
 
 ---
 
@@ -20,7 +20,7 @@ Visual assets in CampaignOS follow a three-tier append-only model:
 
 3. **AssetRepresentation (Concrete File or External URL)**:
    - `storageType`: `BLOB` (private Vercel Blob) or `EXTERNAL_URL` (public HTTP/HTTPS reference).
-   - `isPrimary`: boolean flag. Exactly one primary representation is enforced per non-empty revision via partial unique index `AssetRepresentation_one_primary_per_revision`.
+   - `isPrimary`: boolean flag. Services select one primary per non-empty revision. The database enforces at most one via partial unique index `AssetRepresentation_one_primary_per_revision`.
    - Metadata: `label`, `notes`, `variant`, `format`, `sourceFilename`, `mimeType`, `byteSize`, `width`, `height`, `checksumSha256`, `blobUrl`, `blobPathname`, `externalUrl`, `createdAt`.
    - Technical metadata on `BLOB` records is verified server-side; clients cannot supply unverified sizes, MIME types, or dimensions.
 
@@ -93,8 +93,7 @@ approvable and complete forever.
 - Descriptive fields (`label`, `notes`, `variant`, `format`, `sourceFilename`)
   are free text and survive draft, finalize and detail mapping. Purpose is
   stored in `variant`; the label stays separate.
-- Technical metadata (`mimeType`, `byteSize`, `width`, `height`,
-  `checksumSha256`) is always server-verified. Display normalizes MIME and
+- The server inspects file size, type and available dimensions. Upload verification is recorded on the attached file. The optional checksum may be null. Display normalizes MIME and
   extension aliases (for example `image/svg+xml` shows as "SVG", and SVG
   dimensions show as "Scalable"); unknown dimensions stay null.
 - `isVectorMaster` accepts **verified uploaded SVGs only**. External URL
@@ -141,7 +140,7 @@ fail on asset pages while every other route keeps working.
   preserved, no enlargement, no crop, transparency preserved, incidental
   metadata stripped, fixed encoder options for repeatability. Output is capped
   at 8 MiB.
-- **Response**: `Content-Type` of the requested format, a safe
+- **Response**: `Content-Type` of the requested format, a safe attachment
   `<name>-<w>x<h>.<ext>` disposition, `Cache-Control: private, no-store`,
   `X-Content-Type-Options: nosniff`.
 - **No persistence**: no derivative rows, no new revision, no Activity entry,

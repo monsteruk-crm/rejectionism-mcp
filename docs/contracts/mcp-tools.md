@@ -34,7 +34,7 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 14. **`campaign_record_decision`**: Record decision with optional supersession and atomic canon create/update (`{ subject, decision, rationale, supersedesId?, decidedAt?, updateCanon? }`). Write `(false, false, false, true)`.
 
 ### Visual Assets & Revisions (10 Tools)
-15. **`campaign_list_assets`**: Filter assets by status, kind, search substring, storageType (`BLOB` / `EXTERNAL_URL`), tags, or `missingVectorMaster: true` (assets whose **latest** revision carries no vector master; a master on older artwork does not count). Read-only `(true, true, false, true)`.
+15. **`campaign_list_assets`**: Filter assets by status, kind, search substring, storageType (`BLOB` / `EXTERNAL_URL`), tags, or `missingVectorMaster: true` (assets whose **latest** revision carries no vector master; a master on older artwork does not count). Use `false` for assets with a master on the latest revision, or omit for both. Read-only `(true, true, false, true)`.
 16. **`campaign_get_asset`**: Full conceptual asset details, all revisions, representations, tags, and relations (`{ id, selection?, derivative? }`). Optional `selection` ranks existing representations of one revision; optional `derivative` advertises an authenticated resized-copy path without generating bytes. Read-only `(true, true, false, true)`.
 17. **`campaign_create_asset`**: Register conceptual asset metadata with empty revision 1 (`{ name, kind, status?, notes? }`). Write `(false, false, false, true)`.
 18. **`campaign_update_asset`**: Update asset metadata or status with optimistic concurrency (`{ id, expectedVersion, changes }`). Write `(false, false, false, true)`.
@@ -100,8 +100,8 @@ previous request and response shapes exactly.
 
 **Vector master.** One revision may designate at most one representation as its
 vector master, independently of `isPrimary`. Only a verified **uploaded SVG**
-(`storageType: BLOB`, `mimeType: image/svg+xml`, attached upload file and stored
-checksum) qualifies; external links stay unverified and are refused. Nothing is
+(`storageType: BLOB`, `mimeType: image/svg+xml`, attached upload file and recorded
+verification time) qualifies; external links stay unverified and are refused. Nothing is
 inferred from filenames, PDFs, variants, labels or renamed rasters, and existing
 SVGs are not designated retroactively. `campaign_set_asset_vector_master`
 accepts `representationId: null` to clear. A request matching the current

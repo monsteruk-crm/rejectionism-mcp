@@ -58,8 +58,10 @@ TEST_MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaigno
 # Shared credential: admin login password and MCP Bearer token (32-256 characters)
 CAMPAIGNOS_PASSWORD=generate-a-long-random-credential
 
-# Server-only private Vercel Blob read/write token
-BLOB_READ_WRITE_TOKEN=vercel_blob_rw_xxxxxxxxxxxx
+# Private Vercel Blob store. The server uses the token and the CLI can use the ID.
+REJECTIONISM_BLOB_STORE_ID=store_example
+REJECTIONISM_BLOB_READ_WRITE_TOKEN=vercel_blob_rw_xxxxxxxxxxxx
+# Existing installs may use BLOB_READ_WRITE_TOKEN as a fallback.
 
 # Application origin used for auth and capability URL construction (HTTPS in production)
 CAMPAIGNOS_BASE_URL=http://localhost:3000

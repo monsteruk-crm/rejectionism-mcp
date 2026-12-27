@@ -17,17 +17,9 @@ import { getStorageProvider } from "@/lib/storage/vercel-blob";
  *   with sandbox CSP.
  */
 
-const RASTER_MIME_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-]);
+const RASTER_MIME_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-function formatContentDisposition(
-  filename: string,
-  isAttachment: boolean,
-): string {
+function formatContentDisposition(filename: string, isAttachment: boolean): string {
   const safeAscii = filename.replace(/[^\w.-]/g, "_") || "file";
   const encodedUtf8 = encodeURIComponent(filename);
   const type = isAttachment ? "attachment" : "inline";
@@ -53,11 +45,7 @@ export async function GET(
 
   const representation = await getRepresentationFile(id);
 
-  if (
-    !representation ||
-    representation.storageType !== "BLOB" ||
-    !representation.blobPathname
-  ) {
+  if (!representation || representation.storageType !== "BLOB" || !representation.blobPathname) {
     return NextResponse.json(
       { ok: false, error: { code: "NOT_FOUND", message: "Blob file not found." } },
       { status: 404, headers: { "Cache-Control": "no-store" } },
@@ -71,7 +59,10 @@ export async function GET(
   } catch (error) {
     if (error instanceof StorageUnavailableError) {
       return NextResponse.json(
-        { ok: false, error: { code: "STORAGE_UNAVAILABLE", message: "Blob storage is currently unreachable." } },
+        {
+          ok: false,
+          error: { code: "STORAGE_UNAVAILABLE", message: "Blob storage is currently unreachable." },
+        },
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -94,16 +85,10 @@ export async function GET(
 
   if (isRaster && !isDownload) {
     responseHeaders.set("Content-Type", verifiedMime);
-    responseHeaders.set(
-      "Content-Disposition",
-      formatContentDisposition(filename, false),
-    );
+    responseHeaders.set("Content-Disposition", formatContentDisposition(filename, false));
   } else {
     responseHeaders.set("Content-Type", "application/octet-stream");
-    responseHeaders.set(
-      "Content-Disposition",
-      formatContentDisposition(filename, true),
-    );
+    responseHeaders.set("Content-Disposition", formatContentDisposition(filename, true));
     // Sandboxing for non-raster attachments (SVG, PDF, ZIP)
     responseHeaders.set("Content-Security-Policy", "default-src 'none'; sandbox");
   }

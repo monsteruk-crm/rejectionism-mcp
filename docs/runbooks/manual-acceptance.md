@@ -23,7 +23,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
    CAMPAIGNOS_BASE_URL="http://localhost:3000"
 
    # Vercel Blob read-write token (optional for local mock tests; required for live blob acceptance)
-   BLOB_READ_WRITE_TOKEN="vercel_blob_rw_..."
+   REJECTIONISM_BLOB_READ_WRITE_TOKEN="vercel_blob_rw_..."
    ```
 
 2. **Initialize Database and Start Dev Server**:
@@ -216,12 +216,12 @@ Discovery is not invocation. `campaign_set_asset_vector_master` is a mutation an
 
 ## 4. Asset Format Acceptance Script (A1–A6)
 
-**Status: NOT RUN.** These cases were authored during the asset-formats implementation pass and have not been executed by it. Run them on the authorized operational database and approved private Blob store, using only uniquely prefixed synthetic records (for example `af-<yyyymmdd>-a1-logo`).
+See [current verification](../STATUS.md) for dated results. Run these checks on the authorized operational database and approved private Blob store, using only uniquely prefixed synthetic records (for example `af-<yyyymmdd>-a1-logo`).
 
 Prerequisites:
 
 - Migration `20261227090000_asset_representation_vector_master` applied (`pnpm db:deploy`). A build containing the new Prisma client selects `isVectorMaster`, so it must not be served against an unmigrated database.
-- `pnpm dev` running at `http://localhost:3000`, `CAMPAIGNOS_PASSWORD` and `BLOB_READ_WRITE_TOKEN` configured.
+- `pnpm dev` running at `http://localhost:3000`, `CAMPAIGNOS_PASSWORD` and `REJECTIONISM_BLOB_READ_WRITE_TOKEN` configured.
 - Fixtures ready: transparent 2048×2048 PNG, 512×512 PNG, 256×256 WebP, a real `image/svg+xml` document, optional small PDF, plus a PNG renamed to `.svg` for the rejection check.
 - Record every ID, version and SHA-256 digest you observe. Never print capability tokens or passwords.
 
@@ -229,7 +229,7 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
 
 ### A1 — PNG-only asset is creatable and approvable
 
-1. `/admin/assets/upload` → **Separate New Assets** → upload the 2048×2048 PNG (label `Master`, variant `Web`). Start the session and finalize.
+1. `/admin/assets/upload` → **Separate New Assets** → start the session, upload the 2048×2048 PNG (label `Master`, purpose `Web`) and finalize.
 2. Open the created asset at `/admin/assets/<assetId>`.
    - Expected: revision 1, one `BLOB` `png` representation, `2048 × 2048`, human-readable size, **Primary**, no vector badge, no approval warning.
 3. Record the asset ID, revision ID, representation ID, `version`, and the digest from the authenticated download (`/api/assets/representations/<representationId>/file?download=1`).
@@ -252,15 +252,15 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
 ### A2 — Late formats and sizes append to the unchanged revision
 
 1. On `/admin/assets/<assetId>`, click **Add format or size** on revision 1.
-   - Expected: `/admin/assets/upload?assetId=<assetId>&revisionId=<revisionId>` opens with grouping fixed to **Representations of One Revision**, a visible **Target for this upload** panel naming the asset and revision, and no contributor link generated.
+   - Expected: `/admin/assets/upload?assetId=<assetId>&revisionId=<revisionId>` opens with **Add format or size** naming the fixed asset and revision, and no contributor link generated.
 2. Upload the 512×512 PNG (label `Website`, variant `Website`) and the 256×256 WebP (label `Social`, variant `Social Card`) in one session. Finalize.
 3. Reload the detail page.
    - Expected: revision ID unchanged, representation count +2, labels/dimensions/purposes/size correct, original PNG still **Primary**, original digest unchanged.
 4. Open a **fresh private window** (no admin session). Create a revision-targeted contributor link:
    ```json
-   { "title": "af-<date>-a2 late svg", "targetAssetId": "<assetId>", "targetRevisionId": "<revisionId>", "maxItems": 1, "expiresInDays": 1 }
+   { "title": "af-<date>-a2 late svg", "targetAssetId": "<assetId>", "targetRevisionId": "<revisionId>", "maxItems": 2, "expiresInDays": 1 }
    ```
-   Expected: a one-time `http://localhost:3000/upload/<token>` URL; open it, submit the SVG (and optionally the print PDF).
+   Expected: a one-time `http://localhost:3000/upload/<token>` URL; open it, submit the SVG (and optionally the print PDF). Confirm that a reload shows a receipt without further submission controls.
 5. Reload the detail page.
    - Expected: same revision ID, SVG present with `Scalable` for dimensions and **◆ Vector Master** *not* set automatically; asset status follows the existing append policy (`APPROVED` → `DRAFT` is acceptable and expected when a new pending representation is appended).
 
@@ -283,7 +283,7 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
    ```json
    { "assetRevisionId": "<revisionId>", "representationId": null, "expectedVersion": <currentVersion> }
    ```
-   Expected: badge removed, version +1, asset returns to the `missingVectorMaster` set. Re-run the identical call unchanged → response reports the **same** `assetVersion`, and neither a version bump nor a new `ASSET_VECTOR_MASTER_CHANGED` Activity row appears (the output has no `changed` flag).
+   Expected: badge removed, version +1, asset returns to the `missingVectorMaster` set. Repeat the clear with the returned version → response reports the **same** `assetVersion`, and neither a version bump nor a new `ASSET_VECTOR_MASTER_CHANGED` Activity row appears (the output has no `changed` flag).
 7. Eligibility and privacy:
    - Append an external URL ending in `.svg` to the same revision, then attempt `campaign_set_asset_vector_master` with it → expected `VALIDATION_ERROR` (external references are unverified).
    - `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/assets/representations/<representationId>/file` → expected `401`.
@@ -321,7 +321,7 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
 
 ### A5 — Separate PNG-only asset keeps working from both channels
 
-1. Create a second asset with one PNG only and leave it `DRAFT`; do not add a vector master, variant, or extra format.
+1. Create a second asset with one PNG only and approve it; do not add a vector master, variant, or extra format.
 2. Admin: list `/admin/assets`, open detail, download the file, switch primary (single representation → no-op), verify no completeness error or approval warning about the missing master.
 3. MCP: `campaign_get_asset`, `campaign_list_assets` with `{ "missingVectorMaster": true }`, and a download via the advertised `downloadUrl` all succeed. A PNG-only asset is a normal asset, never an incomplete one.
 
@@ -329,8 +329,8 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
 
 1. Stale version: submit `campaign_set_asset_vector_master` with an outdated `expectedVersion` → `VERSION_CONFLICT`; in Admin the same stale state shows the conflict review with the draft preserved.
 2. Cross-revision mismatch: pass revision 1's `assetRevisionId` with revision 2's `representationId` → `VALIDATION_ERROR` (`TARGET_MISMATCH`); no write occurs.
-3. Duplicate click/retry: submit the same designation twice → second call performs no version bump and writes no Activity.
-4. Disguised file: upload the PNG renamed to `.svg` → `UPLOAD_FILE_REJECTED`; it is never eligible as a vector master.
+3. Duplicate click/retry: repeat the same designation using the current version → second call performs no version bump and writes no Activity.
+4. Disguised file: upload the PNG renamed to `.svg` → rejected during byte inspection; it is never eligible as a vector master.
 5. Denied contributor access: `GET /api/assets/representations/<representationId>/file` with an `Authorization: Upload <token>` capability → 401; capability tokens cannot read files.
 6. Latest vs older artwork: create revision 2 on the fixture asset with a single PNG → `campaign_list_assets { "missingVectorMaster": true }` includes the asset even though revision 1 holds an SVG master. `campaign_list_assets { "missingVectorMaster": false }` excludes it.
 7. Ergonomics: complete one vector set/clear cycle using only the keyboard, and inspect the detail page at a 390 px viewport — no clipped controls, no horizontal scrolling.

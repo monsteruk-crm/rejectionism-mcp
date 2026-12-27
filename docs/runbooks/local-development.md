@@ -11,7 +11,7 @@ Use pnpm 8.15.7 and a Prisma-compatible Node release: **20.19+**, **22.12+**, or
 2. Set `MCP_PRISMA_DATABASE_URL` to your local or development PostgreSQL database (named `MCP_PRISMA_DATABASE_URL` because Vercel reserves `DATABASE_URL`).
 3. Set `TEST_MCP_PRISMA_DATABASE_URL` to a disposable PostgreSQL database for integration tests.
 4. Set `CAMPAIGNOS_PASSWORD` to a generated 32–256 character credential (allowed: letters, digits, `-`, `_`). It is the admin login password and the MCP Bearer token.
-5. Set `BLOB_READ_WRITE_TOKEN` to your private Vercel Blob store token.
+5. Set `REJECTIONISM_BLOB_READ_WRITE_TOKEN` to your private Vercel Blob store token.
 6. `CAMPAIGNOS_BASE_URL` defaults to `http://localhost:3000` in development. Missing or invalid configuration fails closed (ADR 0003).
 
 ```bash
@@ -28,7 +28,7 @@ Run `pnpm db:deploy` before `pnpm dev` whenever the checkout contains migrations
 
 ## Prisma Database Operations
 
-All Prisma scripts use `prisma7.config.ts` explicitly:
+All Prisma scripts use `prisma7.config.ts`. Inherited variables take precedence, followed by `.env.local` and then `.env`. Check the target with `pnpm prisma migrate status --config prisma7.config.ts` before applying migrations.
 
 ```bash
 # Validate Prisma schema

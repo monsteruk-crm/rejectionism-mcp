@@ -58,7 +58,7 @@ export interface DerivativeSourceLike {
   mimeType: string | null;
   byteSize: bigint | number | null;
   blobPathname: string | null;
-  uploadFile?: {status: string; verifiedAt: Date | null} | null;
+  uploadFile?: { status: string; verifiedAt: Date | null } | null;
   uploadFileId?: string | null;
 }
 
@@ -73,16 +73,25 @@ export type DerivativeSourceCheck =
  */
 export function isEligibleDerivativeSource(source: DerivativeSourceLike): DerivativeSourceCheck {
   if (source.storageType !== "BLOB" || !source.blobPathname) {
-    return { ok: false, code: "UNSUPPORTED_SOURCE", message: "Only uploaded private files can be resized." };
+    return {
+      ok: false,
+      code: "UNSUPPORTED_SOURCE",
+      message: "Only uploaded private files can be resized.",
+    };
   }
   if (!source.mimeType || !DERIVATIVE_INPUT_MIME_TYPES.has(source.mimeType)) {
     return {
       ok: false,
       code: "UNSUPPORTED_SOURCE",
-      message: "Only verified PNG, JPEG or WebP rasters can be resized. SVG, PDF and ZIP are never rendered.",
+      message:
+        "Only verified PNG, JPEG or WebP rasters can be resized. SVG, PDF and ZIP are never rendered.",
     };
   }
-  if ((source.uploadFileId ?? null) === null || source.uploadFile?.status !== "ATTACHED" || source.uploadFile.verifiedAt == null) {
+  if (
+    (source.uploadFileId ?? null) === null ||
+    source.uploadFile?.status !== "ATTACHED" ||
+    source.uploadFile.verifiedAt == null
+  ) {
     return { ok: false, code: "UNSUPPORTED_SOURCE", message: "The file has no verified metadata." };
   }
   const byteSize = source.byteSize === null ? null : Number(source.byteSize);
@@ -189,17 +198,29 @@ export async function renderDerivative(
       limitInputPixels: DERIVATIVE_MAX_INPUT_PIXELS,
     }).metadata();
   } catch (error) {
-    throw new DerivativeError("UNREADABLE_IMAGE", "The stored file could not be decoded as an image.");
+    throw new DerivativeError(
+      "UNREADABLE_IMAGE",
+      "The stored file could not be decoded as an image.",
+    );
   }
 
   if (metadata.format && !["png", "jpeg", "webp"].includes(metadata.format)) {
-    throw new DerivativeError("UNSUPPORTED_SOURCE", "Only static PNG, JPEG or WebP sources can be resized.");
+    throw new DerivativeError(
+      "UNSUPPORTED_SOURCE",
+      "Only static PNG, JPEG or WebP sources can be resized.",
+    );
   }
   if ((metadata.pages ?? 1) > 1) {
-    throw new DerivativeError("ANIMATED_OR_MULTIPAGE", "Animated or multipage images cannot be resized.");
+    throw new DerivativeError(
+      "ANIMATED_OR_MULTIPAGE",
+      "Animated or multipage images cannot be resized.",
+    );
   }
   if (!metadata.width || !metadata.height) {
-    throw new DerivativeError("UNREADABLE_IMAGE", "The stored file has no readable pixel dimensions.");
+    throw new DerivativeError(
+      "UNREADABLE_IMAGE",
+      "The stored file has no readable pixel dimensions.",
+    );
   }
 
   const pipeline = sharp(input, {
@@ -217,7 +238,9 @@ export async function renderDerivative(
 
   const encoded =
     options.format === "png"
-      ? await pipeline.png({ compressionLevel: 9, adaptiveFiltering: false }).toBuffer({ resolveWithObject: true })
+      ? await pipeline
+          .png({ compressionLevel: 9, adaptiveFiltering: false })
+          .toBuffer({ resolveWithObject: true })
       : await pipeline
           .webp({ quality: 82, effort: 4, smartSubsample: false })
           .toBuffer({ resolveWithObject: true });

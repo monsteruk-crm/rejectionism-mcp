@@ -30,11 +30,7 @@ const ALLOWED_MIME_TYPES: AllowedMimeType[] = [
   "application/zip",
 ];
 
-export default async function UploadPage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
+export default async function UploadPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const result = await getPublicUploadRequest(token);
 
@@ -44,7 +40,8 @@ export default async function UploadPage({
         <span className="inline-block text-3xl text-rejection-red font-bold">&times;</span>
         <h1 className="text-xl font-bold font-serif">Upload Link Unavailable</h1>
         <p className="text-sm text-ink/70">
-          This upload link was not found or is no longer valid. Please request a new submission link from your campaign coordinator.
+          This upload link was not found or is no longer valid. Please request a new submission link
+          from your campaign coordinator.
         </p>
       </div>
     );
@@ -90,6 +87,8 @@ export default async function UploadPage({
     submissionReceipt: req.submissionReceipt,
   };
 
-  const draftKey = createHash("sha256").update("upload-draft:" + token).digest("hex");
+  const draftKey = createHash("sha256")
+    .update("upload-draft:" + token)
+    .digest("hex");
   return <UploadForm key={draftKey} draftKey={draftKey} uploadToken={token} request={requestDto} />;
 }

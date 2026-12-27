@@ -69,7 +69,7 @@ describe("vector master eligibility", () => {
     mimeType: "image/svg+xml",
     uploadFileId: "file1",
     checksumSha256: null,
-    uploadFile: {status:"ATTACHED",verifiedAt:new Date()},
+    uploadFile: { status: "ATTACHED", verifiedAt: new Date() },
     byteSize: BigInt(1024),
   };
 
@@ -79,14 +79,21 @@ describe("vector master eligibility", () => {
     expect(isEligibleVectorMasterSource({ ...verified, mimeType: "image/png" })).toBe(false);
     expect(isEligibleVectorMasterSource({ ...verified, mimeType: "application/pdf" })).toBe(false);
     expect(isEligibleVectorMasterSource({ ...verified, uploadFileId: null })).toBe(false);
-    expect(isEligibleVectorMasterSource({ ...verified, uploadFile: {status:"ATTACHED", verifiedAt:null} })).toBe(false);
+    expect(
+      isEligibleVectorMasterSource({
+        ...verified,
+        uploadFile: { status: "ATTACHED", verifiedAt: null },
+      }),
+    ).toBe(false);
     expect(isEligibleVectorMasterSource({ ...verified, byteSize: null })).toBe(false);
   });
 });
 
 describe("selection input", () => {
   it("accepts partial criteria and bounded pixels", () => {
-    expect(AssetSelectionInputSchema.parse({ purpose: "social card" })).toEqual({ purpose: "social card" });
+    expect(AssetSelectionInputSchema.parse({ purpose: "social card" })).toEqual({
+      purpose: "social card",
+    });
     expect(AssetSelectionInputSchema.parse({ width: 512, format: "webp" })).toEqual({
       width: 512,
       format: "webp",
@@ -135,7 +142,10 @@ describe("asset detail input", () => {
       GetAssetDetailInputSchema.parse({ id: "asset1", selection: { purpose: "x", extra: true } }),
     ).toThrow();
     expect(() =>
-      GetAssetDetailInputSchema.parse({ id: "asset1", derivative: { format: "png", width: 32, quality: 90 } }),
+      GetAssetDetailInputSchema.parse({
+        id: "asset1",
+        derivative: { format: "png", width: 32, quality: 90 },
+      }),
     ).toThrow();
   });
 });
@@ -146,8 +156,12 @@ describe("latest-revision missing-vector filter", () => {
     expect(parsed.missingVectorMaster).toBeUndefined();
     expect(parsed.limit).toBe(50);
 
-    expect(ListAssetsQuerySchema.parse({ missingVectorMaster: true }).missingVectorMaster).toBe(true);
-    expect(ListAssetsQuerySchema.parse({ missingVectorMaster: false }).missingVectorMaster).toBe(false);
+    expect(ListAssetsQuerySchema.parse({ missingVectorMaster: true }).missingVectorMaster).toBe(
+      true,
+    );
+    expect(ListAssetsQuerySchema.parse({ missingVectorMaster: false }).missingVectorMaster).toBe(
+      false,
+    );
     expect(() => ListAssetsQuerySchema.parse({ missingVectorMaster: "yes" })).toThrow();
   });
 });

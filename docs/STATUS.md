@@ -26,7 +26,7 @@ Updated: 2026-12-27.
   - Strict cleanup CLI (`scripts/cleanup-upload-files.ts`) requiring target fingerprint confirmation (`--confirm-target`).
 - **Asset Formats, Vector Masters and Resized Copies**:
   - One revision may hold any number of optionally labelled formats and sizes. No format, dimension, variant, label or vector master is mandatory, and a single PNG remains a complete, approvable asset.
-  - Additive `AssetRepresentation.isVectorMaster` flag with partial unique index `AssetRepresentation_one_vector_master_per_revision` (migration `20261227090000_asset_representation_vector_master`, pending application). The designation is independent of `isPrimary`; exactly one container can carry both roles.
+  - Additive `AssetRepresentation.isVectorMaster` flag with partial unique index `AssetRepresentation_one_vector_master_per_revision` (migration `20261227090000_asset_representation_vector_master`). The designation is independent of `isPrimary`; one representation may carry both roles.
   - `lib/campaign/asset-vector-master.ts` is the single set/replace/clear service for Admin and MCP: verified uploaded SVG only, ownership and `SUPERSEDED` checks, parent `Asset.version` CAS, one version bump per real change, and an `ASSET_VECTOR_MASTER_CHANGED` Activity row in the same transaction. A matching request is a no-op with no version bump and no audit.
   - `campaign_list_assets` accepts `missingVectorMaster: true`, resolved against the **latest** revision before pagination so totals stay exact; masters on older artwork never satisfy the filter.
   - `campaign_get_asset` accepts an optional `selection` (strict format, exact purpose, then exact/smallest-adequate/largest-undersized/unknown dimensions, primary and stable-ID tie-breaks) and an optional `derivative` plan; omitting both preserves the previous response exactly.
@@ -39,12 +39,14 @@ Updated: 2026-12-27.
   - Prisma 7 schema with 16 campaign domain models plus the bootstrap User model and 8 authored migrations.
   - Integer-based optimistic concurrency (`version`) and transactional audit logging on all mutations.
 
-## Verification Evidence
+## Verification evidence
 
-- **Unit Test Suite (`tests/unit/`)**: 37 test files, 357 tests, all passing locally on 2026-12-27 (`pnpm exec vitest run tests/unit`), with `pnpm type-check` clean. Covers memory schemas, hashing and relevance, auth boundaries, storage routes, upload finalization, MCP adapter parity and contracts, asset DTO mapping, format selection, vector-master schema rules, and derivative rendering against real sharp.
-- **Integration Test Harness (`tests/integration/`)**: Covers asset migration, visual asset workflow, campaign services, entity connections, global substring search, upload request lifecycle, internal upload sessions, finalize races and rollback, asset concurrency, and asset formats/vector masters. The asset-format, concurrency, and finalize suites were authored during the second pass and have **not** been executed (they require the disposable database harness).
-- **Tooling & Build**: TypeScript strict compilation (`pnpm type-check`) passing with 0 errors on 2026-12-27. The last recorded production build (`pnpm build`) success is from 2026-09-10; it was **not** re-run in the 2026-12-27 pass because a dev server owns `.next`.
-- **Pending rollout**: apply `20261227090000_asset_representation_vector_master` with `pnpm db:deploy` (schema before code), then seed and restart the dev/production server. Browser A1–A6 and the integration harness are still outstanding; see [manual acceptance](runbooks/manual-acceptance.md).
+On 2026-12-27 the local server at `http://localhost:3000` used the existing CampaignOS PostgreSQL database and a private Vercel Blob store. All eight migrations were current. The vector flag default and unique partial index were checked directly.
+
+- Prisma validation and generation, TypeScript, lint, 358 unit tests in 37 files and an isolated production build passed. The repository formatting check reported 122 files. The TypeScript files edited in the review passed Prettier.
+- Both MCP routes exposed 56 tools and passed 22 smoke checks each without skips. Anonymous GET, POST and DELETE returned 401 on both.
+- Chrome and MCP verified PNG-only approval, five representations on one revision, independent primary and vector roles, resizing, retrieval and privacy. The original PNG download remained byte-identical. Real private Blob transfers and server inspection passed. An anonymous storage read returned 403.
+- The restart used one database. The disposable integration suite, deployment, a real provider callback to a hosted URL and live expiry were not run. The local server rejected an invalid callback signature. See [manual acceptance](runbooks/manual-acceptance.md) for the repeatable steps.
 
 ## Deferred work
 

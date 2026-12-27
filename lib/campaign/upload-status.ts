@@ -57,10 +57,7 @@ export async function getUploadRequestStatus(
       return fail("NOT_FOUND", "Upload request not found.");
     }
 
-    const effectiveStatus = getEffectiveUploadRequestStatus(
-      request.status,
-      request.expiresAt,
-    );
+    const effectiveStatus = getEffectiveUploadRequestStatus(request.status, request.expiresAt);
 
     const files: UploadFileStatusDto[] = request.files.map((f) => ({
       id: f.id,
@@ -79,14 +76,19 @@ export async function getUploadRequestStatus(
       const stored = request.submissionReceipt as any;
       receiptData = {
         submissionKey: stored.submissionKey ?? request.submissionKey ?? "",
-        submittedAt: stored.submittedAt ?? (request.submittedAt ? request.submittedAt.toISOString() : ""),
+        submittedAt:
+          stored.submittedAt ?? (request.submittedAt ? request.submittedAt.toISOString() : ""),
         itemCount: stored.itemCount ?? files.filter((f) => f.status === "ATTACHED").length,
         ...(authMode === "ADMIN_INTERNAL" && stored.items ? { items: stored.items } : {}),
       };
     }
 
     return ok({
-      targetingMode: request.targetRevisionId ? "APPEND_REPRESENTATIONS" : request.targetAssetId ? "NEW_REVISION" : "NEW_ASSETS",
+      targetingMode: request.targetRevisionId
+        ? "APPEND_REPRESENTATIONS"
+        : request.targetAssetId
+          ? "NEW_REVISION"
+          : "NEW_ASSETS",
       requestId: request.id,
       status: request.status,
       effectiveStatus,
