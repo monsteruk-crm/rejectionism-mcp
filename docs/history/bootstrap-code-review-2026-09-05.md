@@ -153,6 +153,7 @@ This review adds historical evidence only. It does not change a contract,
 runbook, architecture, current capability, or deployment state. No ADR is
 needed because the review makes no durable architectural decision.
 =======
+
 Pull request #1 could not be retrieved from this checkout: no Git remote was configured and GitHub CLI was unauthenticated. The review therefore covered the entire bootstrap commit available locally rather than a verified pull-request diff.
 
 The review traced the MCP routes, tool adapters, shared campaign services, Prisma schema and migrations, admin Server Actions and pages, tests, and operational documentation. No deployment or live-database verification was performed.
@@ -187,4 +188,5 @@ The review requested changes before treating the bootstrap as release-ready. App
 ## Documentation and ADR boundary
 
 This historical record itself made no contract or architecture decision. No ADR was needed. Current behavior and verification evidence belong in the canonical status, contract, project-context, and runbook documents linked from the [documentation index](../00-index.md).
->>>>>>> theirs
+
+> > > > > > > theirs

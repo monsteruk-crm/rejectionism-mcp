@@ -65,7 +65,11 @@ export async function authenticateUploadRequest(
     if (!isRawUploadToken(token)) {
       return {
         ok: false,
-        response: errorJsonResponse("INVALID_CAPABILITY", "Invalid upload capability token syntax.", 401),
+        response: errorJsonResponse(
+          "INVALID_CAPABILITY",
+          "Invalid upload capability token syntax.",
+          401,
+        ),
       };
     }
 
@@ -118,7 +122,11 @@ export async function authenticateUploadRequest(
     if (!sessionCookie || !verifySessionToken(sessionCookie).valid) {
       return {
         ok: false,
-        response: errorJsonResponse("AUTH_REQUIRED", "Admin session required for internal upload.", 401),
+        response: errorJsonResponse(
+          "AUTH_REQUIRED",
+          "Admin session required for internal upload.",
+          401,
+        ),
       };
     }
 

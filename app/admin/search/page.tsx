@@ -33,11 +33,17 @@ export default async function GlobalSearchPage(props: {
   const offset = searchParams.offset ? Math.max(0, parseInt(searchParams.offset, 10) || 0) : 0;
 
   const selectedTypes = typesParam
-    ? (typesParam.split(",").map((t) => t.trim()).filter(Boolean) as OriginalEntityType[])
+    ? (typesParam
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean) as OriginalEntityType[])
     : undefined;
 
   const selectedTags = tagsParam
-    ? tagsParam.split(",").map((t) => t.trim()).filter(Boolean)
+    ? tagsParam
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
     : undefined;
 
   let searchResult = null;
@@ -162,9 +168,7 @@ export default async function GlobalSearchPage(props: {
             <h2 className="font-heading text-lg font-black uppercase text-ink">
               Search Results ({searchResult.data.total})
             </h2>
-            <span className="font-mono text-xs text-ink/60">
-              Query: &quot;{q}&quot;
-            </span>
+            <span className="font-mono text-xs text-ink/60">Query: &quot;{q}&quot;</span>
           </div>
 
           {searchResult.data.items.length === 0 ? (

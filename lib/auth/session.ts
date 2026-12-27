@@ -181,9 +181,7 @@ export function verifySessionToken(
     return { valid: false, reason: "expired" };
   }
 
-  const expectedSignature = createHmac("sha256", signingKey)
-    .update(`v1.${payloadB64}`)
-    .digest();
+  const expectedSignature = createHmac("sha256", signingKey).update(`v1.${payloadB64}`).digest();
 
   if (!timingSafeEqual(signatureBytes, expectedSignature)) {
     return { valid: false, reason: "bad_signature" };

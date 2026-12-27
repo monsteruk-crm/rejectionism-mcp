@@ -47,7 +47,9 @@ describe("lib/campaign/memory-schemas", () => {
 
   describe("MemorySourceUrlSchema", () => {
     it("accepts valid http and https URLs", () => {
-      expect(MemorySourceUrlSchema.parse("https://example.com/doc")).toBe("https://example.com/doc");
+      expect(MemorySourceUrlSchema.parse("https://example.com/doc")).toBe(
+        "https://example.com/doc",
+      );
       expect(MemorySourceUrlSchema.parse("http://localhost:3000")).toBe("http://localhost:3000");
     });
 

@@ -33,15 +33,15 @@ CAMPAIGNOS_BASE_URL=http://localhost:3000
 
 ## 2. File Upload Quotas & Boundaries
 
-| Parameter | Limit | Enforcement Point |
-|---|---|---|
-| Max File Size | 100 MB (`104,857,600` B) | Reservation, Blob Token, Finalization |
-| Max SVG Size | 2 MB (`2,097,152` B) | Verification parser |
-| Max Finalized Size Sum | 500 MB (`524,288,000` B) | Atomic Finalization |
-| Max Items Per Request | 1..50 (default 20) | Reservation, Finalization |
-| Max Lifetime Reservations | `3 * maxItems` | Reservation |
-| Max Authorizations Per Slot | 3 transfers | Blob token generation |
-| Max Concurrent Browser Transfers | 3 files | Client uploader |
+| Parameter                        | Limit                    | Enforcement Point                     |
+| -------------------------------- | ------------------------ | ------------------------------------- |
+| Max File Size                    | 100 MB (`104,857,600` B) | Reservation, Blob Token, Finalization |
+| Max SVG Size                     | 2 MB (`2,097,152` B)     | Verification parser                   |
+| Max Finalized Size Sum           | 500 MB (`524,288,000` B) | Atomic Finalization                   |
+| Max Items Per Request            | 1..50 (default 20)       | Reservation, Finalization             |
+| Max Lifetime Reservations        | `3 * maxItems`           | Reservation                           |
+| Max Authorizations Per Slot      | 3 transfers              | Blob token generation                 |
+| Max Concurrent Browser Transfers | 3 files                  | Client uploader                       |
 
 ---
 
@@ -52,6 +52,7 @@ When contributors or internal sessions reserve file slots or upload files withou
 To clean up abandoned files whose retention deadline has passed (at least 24 hours old):
 
 ### Dry Run (Default: inspect candidates without deleting):
+
 ```bash
 # Default dry-run with limit 100
 pnpm files:cleanup-uploads -- --dry-run --limit 100
@@ -61,6 +62,7 @@ pnpm files:cleanup-uploads -- --dry-run --request-id <REQUEST_ID>
 ```
 
 ### Apply Deletion:
+
 Running with `--apply` requires explicit `--confirm-target <fingerprint>` to guard against targeting unintended databases:
 
 ```bash
@@ -76,6 +78,7 @@ pnpm files:cleanup-uploads -- --apply --confirm-target <DATABASE_FINGERPRINT> --
 ```
 
 The CLI script:
+
 1. Identifies `UploadFile` records that are `PENDING`, `VERIFIED`, or `REJECTED`, unreferenced by any `AssetRepresentation`, and whose request status and authorization deadlines are both at least 24 hours old.
 2. Under a row lock, re-verifies eligibility before marking the row `DISCARDED`.
 3. Commits the transaction and deletes the physical files from private Vercel Blob storage.

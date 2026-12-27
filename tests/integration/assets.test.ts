@@ -50,9 +50,7 @@ afterAll(async () => {
 describe("Asset revision and representation services", () => {
   test("external-only representations follow the primary and numbering rules", async () => {
     // Filename-only creation: revision 1 exists with no representations.
-    const created = expectOk(
-      await createAsset({ id: ids.workflow, name: runId, kind: "test" }),
-    );
+    const created = expectOk(await createAsset({ id: ids.workflow, name: runId, kind: "test" }));
     expect(created.version).toBe(1);
 
     const detail = expectOk(await getAssetById(ids.workflow));
@@ -111,9 +109,9 @@ describe("Asset revision and representation services", () => {
       }),
     );
     expect(noOp.assetVersion).toBe(5);
-    expect(
-      await getPrisma().activity.count({ where: { entityId: ids.workflow } }),
-    ).toBe(activityBefore);
+    expect(await getPrisma().activity.count({ where: { entityId: ids.workflow } })).toBe(
+      activityBefore,
+    );
 
     // Detail reflects the latest revision primary, revisions sorted descending.
     const detailAfter = expectOk(await getAssetById(ids.workflow));
@@ -131,9 +129,9 @@ describe("Asset revision and representation services", () => {
       expectedVersion: 1,
     });
     expect(stale).toMatchObject({ ok: false, error: { code: "VERSION_CONFLICT" } });
-    expect(
-      await getPrisma().activity.count({ where: { entityId: ids.workflow } }),
-    ).toBe(activityBefore);
+    expect(await getPrisma().activity.count({ where: { entityId: ids.workflow } })).toBe(
+      activityBefore,
+    );
   });
 
   test("SUPERSEDED assets reject content until explicitly restored", async () => {
@@ -163,9 +161,9 @@ describe("Asset revision and representation services", () => {
       changes: { url: "https://example.com/blocked.png" },
     });
     expect(appendAttempt).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
-    expect(
-      await getPrisma().activity.count({ where: { entityId: ids.workflow } }),
-    ).toBe(activityBefore);
+    expect(await getPrisma().activity.count({ where: { entityId: ids.workflow } })).toBe(
+      activityBefore,
+    );
 
     const restored = expectOk(
       await updateAsset({
@@ -183,9 +181,7 @@ describe("Asset revision and representation services", () => {
   });
 
   test("APPROVED status requires a representation on the latest revision", async () => {
-    expectOk(
-      await createAsset({ id: ids.emptyApproved, name: runId, kind: "test" }),
-    );
+    expectOk(await createAsset({ id: ids.emptyApproved, name: runId, kind: "test" }));
 
     const denied = await updateAsset({
       id: ids.emptyApproved,
@@ -194,9 +190,9 @@ describe("Asset revision and representation services", () => {
     });
     expect(denied).toMatchObject({ ok: false, error: { code: "VALIDATION_ERROR" } });
     // The whole transaction rolled back, including the version bump.
-    expect(
-      await getPrisma().asset.findUnique({ where: { id: ids.emptyApproved } }),
-    ).toMatchObject({ version: 1 });
+    expect(await getPrisma().asset.findUnique({ where: { id: ids.emptyApproved } })).toMatchObject({
+      version: 1,
+    });
 
     const detail = expectOk(await getAssetById(ids.emptyApproved));
     const revisionOne = detail.revisions.find((revision) => revision.revisionNumber === 1);

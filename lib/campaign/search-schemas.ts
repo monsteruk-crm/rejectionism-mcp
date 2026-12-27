@@ -1,9 +1,5 @@
 import { z } from "zod";
-import {
-  TagSlugSchema,
-  CampaignEntityTypeSchema,
-  type CampaignEntityType,
-} from "./tag-schemas";
+import { TagSlugSchema, CampaignEntityTypeSchema, type CampaignEntityType } from "./tag-schemas";
 import { CAMPAIGN_ENTITY_TYPES } from "./tag-schemas";
 
 /**

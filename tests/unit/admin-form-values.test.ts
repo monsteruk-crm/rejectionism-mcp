@@ -42,13 +42,9 @@ describe("lib/admin/form-values.ts", () => {
     formData.append("title", "Test");
     formData.append("description", "   ");
 
-    const extracted = extractWhitelistedFormFields(
-      formData,
-      ["title", "description"],
-      {
-        emptyStringFields: ["description"],
-      },
-    );
+    const extracted = extractWhitelistedFormFields(formData, ["title", "description"], {
+      emptyStringFields: ["description"],
+    });
 
     expect(extracted.title).toBe("Test");
     expect(extracted.description).toBe("");
@@ -59,14 +55,10 @@ describe("lib/admin/form-values.ts", () => {
     formData.append("priority", "42");
     formData.append("dueDate", "2026-09-07T12:00");
 
-    const extracted = extractWhitelistedFormFields(
-      formData,
-      ["priority", "dueDate"],
-      {
-        numberFields: ["priority"],
-        isoDateFields: ["dueDate"],
-      },
-    );
+    const extracted = extractWhitelistedFormFields(formData, ["priority", "dueDate"], {
+      numberFields: ["priority"],
+      isoDateFields: ["dueDate"],
+    });
 
     expect(extracted.priority).toBe(42);
     expect(typeof extracted.dueDate).toBe("string");

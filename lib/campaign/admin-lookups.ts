@@ -55,7 +55,8 @@ export async function lookupEntities(params: {
   offset?: number;
 }): Promise<ServiceResult<EntityLookupResult>> {
   const query = params.query?.trim() || "";
-  const targetTypes = params.entityTypes && params.entityTypes.length > 0 ? params.entityTypes : ALL_LOOKUP_TYPES;
+  const targetTypes =
+    params.entityTypes && params.entityTypes.length > 0 ? params.entityTypes : ALL_LOOKUP_TYPES;
   const limit = Math.min(100, Math.max(1, params.limit ?? 20));
   const offset = Math.max(0, params.offset ?? 0);
 

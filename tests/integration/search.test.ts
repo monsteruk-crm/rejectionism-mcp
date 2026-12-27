@@ -288,9 +288,7 @@ describe("Global Search Integration", () => {
     ];
 
     const pages = await Promise.all(
-      [0, 3, 6].map((offset) =>
-        searchCampaign({ query: marker, limit: 3, offset }),
-      ),
+      [0, 3, 6].map((offset) => searchCampaign({ query: marker, limit: 3, offset })),
     );
 
     for (const page of pages) {

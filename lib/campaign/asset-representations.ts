@@ -3,11 +3,7 @@ import { getPrisma } from "@/lib/prisma";
 import { ok, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
 import { getTrustedOrigin } from "../auth/origin";
-import {
-  mapRepresentationToDto,
-  RepresentationDto,
-  RepresentationRowLike,
-} from "./asset-dtos";
+import { mapRepresentationToDto, RepresentationDto, RepresentationRowLike } from "./asset-dtos";
 import {
   AddAssetRepresentationInputSchema,
   SetPrimaryAssetRepresentationInputSchema,
@@ -109,7 +105,9 @@ export async function appendExternalRepresentationTx(
 export async function addAssetRepresentation(
   rawInput: unknown,
   source: MutationSource = "admin",
-): Promise<ServiceResult<{ assetId: string; assetVersion: number; representation: RepresentationDto }>> {
+): Promise<
+  ServiceResult<{ assetId: string; assetVersion: number; representation: RepresentationDto }>
+> {
   const parsed = AddAssetRepresentationInputSchema.safeParse(rawInput);
   if (!parsed.success) {
     return handleServiceError(parsed.error);

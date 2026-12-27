@@ -92,6 +92,7 @@ pnpm dev
 ```
 
 Visit:
+
 - **Admin Dashboard**: `http://localhost:3000/admin`
 - **Global Search**: `http://localhost:3000/admin/search`
 - **Asset Library**: `http://localhost:3000/admin/assets`

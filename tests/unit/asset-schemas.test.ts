@@ -35,9 +35,9 @@ describe("asset metadata schema", () => {
   });
 
   it("rejects unknown keys and empty required text", () => {
-    expect(
-      AssetMetadataSchema.safeParse({ name: "Seal", kind: "logo", extra: 1 }).success,
-    ).toBe(false);
+    expect(AssetMetadataSchema.safeParse({ name: "Seal", kind: "logo", extra: 1 }).success).toBe(
+      false,
+    );
     expect(AssetMetadataSchema.safeParse({ name: "", kind: "logo" }).success).toBe(false);
     expect(
       AssetMetadataSchema.safeParse({ name: "Seal", kind: "logo", status: "NOPE" }).success,
@@ -52,9 +52,9 @@ describe("asset detail changes schema", () => {
   });
 
   it("rejects unknown keys, including the legacy url column", () => {
-    expect(
-      AssetDetailChangesSchema.safeParse({ url: "https://example.com/a.png" }).success,
-    ).toBe(false);
+    expect(AssetDetailChangesSchema.safeParse({ url: "https://example.com/a.png" }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -101,9 +101,9 @@ describe("representation input schemas", () => {
       representation: { externalUrl: "https://example.com/b.png" },
     };
     expect(AddAssetRepresentationInputSchema.safeParse(valid).success).toBe(true);
-    expect(
-      AddAssetRepresentationInputSchema.safeParse({ ...valid, extra: true }).success,
-    ).toBe(false);
+    expect(AddAssetRepresentationInputSchema.safeParse({ ...valid, extra: true }).success).toBe(
+      false,
+    );
     expect(
       AddAssetRepresentationInputSchema.safeParse({
         ...valid,

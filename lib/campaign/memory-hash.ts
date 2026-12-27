@@ -23,11 +23,7 @@ export function normalizeMemoryText(text: string): string {
   return text.trim().toLowerCase().replace(/\s+/gu, " ");
 }
 
-export function computeMemoryContentHash(
-  category: string,
-  title: string,
-  content: string,
-): string {
+export function computeMemoryContentHash(category: string, title: string, content: string): string {
   const tuple = JSON.stringify([
     normalizeMemoryText(category),
     normalizeMemoryText(title),

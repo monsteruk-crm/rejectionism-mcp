@@ -2,11 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, handleServiceError, ServiceResult } from "./results";
 import { entityHref } from "./entity-refs";
-import {
-  SearchQuerySchema,
-  SearchResultDto,
-  SearchOutputDto,
-} from "./search-schemas";
+import { SearchQuerySchema, SearchResultDto, SearchOutputDto } from "./search-schemas";
 import type { CampaignEntityType } from "./tag-schemas";
 import { Prisma } from "@/app/generated/prisma/client";
 
@@ -152,7 +148,9 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
         let grandTotal = 0;
 
         // Helper to get tag matches for an entity type
-        const getTagMatchedEntityIds = async (type: CampaignEntityType): Promise<Map<string, string[]>> => {
+        const getTagMatchedEntityIds = async (
+          type: CampaignEntityType,
+        ): Promise<Map<string, string[]>> => {
           const entityTagRows = await tx.entityTag.findMany({
             where: {
               entityType: type,
@@ -226,8 +224,8 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
 
             for (const row of rows) {
               const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
-              const matchingTags = rowTags.filter(
-                (slug) => slug.toLowerCase().includes(query.toLowerCase()),
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
               );
               const snippet = extractSnippet(
                 [row.title, row.description, row.blockedReason, row.completionNote],
@@ -286,8 +284,8 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
 
             for (const row of rows) {
               const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
-              const matchingTags = rowTags.filter(
-                (slug) => slug.toLowerCase().includes(query.toLowerCase()),
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
               );
               const snippet = extractSnippet(
                 [row.key, row.value, row.category, row.notes],
@@ -346,8 +344,8 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
 
             for (const row of rows) {
               const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
-              const matchingTags = rowTags.filter(
-                (slug) => slug.toLowerCase().includes(query.toLowerCase()),
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
               );
               const snippet = extractSnippet(
                 [row.subject, row.decision, row.rationale],
@@ -426,8 +424,8 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
 
             for (const row of rows) {
               const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
-              const matchingTags = rowTags.filter(
-                (slug) => slug.toLowerCase().includes(query.toLowerCase()),
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
               );
 
               const representationFields: string[] = [];
@@ -496,8 +494,8 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
 
             for (const row of rows) {
               const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
-              const matchingTags = rowTags.filter(
-                (slug) => slug.toLowerCase().includes(query.toLowerCase()),
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
               );
               const snippet = extractSnippet(
                 [row.name, row.domain, row.purpose, row.notes],
@@ -556,8 +554,8 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
 
             for (const row of rows) {
               const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
-              const matchingTags = rowTags.filter(
-                (slug) => slug.toLowerCase().includes(query.toLowerCase()),
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
               );
               const snippet = extractSnippet(
                 [row.title, row.format, row.channel, row.notes],
@@ -617,8 +615,8 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
 
             for (const row of rows) {
               const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
-              const matchingTags = rowTags.filter(
-                (slug) => slug.toLowerCase().includes(query.toLowerCase()),
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
               );
               // Contact snippet only uses name, organization, role, status - NEVER email or notes
               const snippet = extractSnippet(

@@ -79,7 +79,11 @@ export function AdminSessionHistory({
                         <form
                           onSubmit={async (event) => {
                             event.preventDefault();
-                            if (!window.confirm("Are you sure you want to cancel this upload session?")) {
+                            if (
+                              !window.confirm(
+                                "Are you sure you want to cancel this upload session?",
+                              )
+                            ) {
                               return;
                             }
 

@@ -13,8 +13,16 @@ import { isExternalHttpUrl } from "./external-url";
  * from clients.
  */
 
-export const UploadIdSchema = z.string().trim().min(1, "Must not be empty.").max(100, "Must not exceed 100 characters.");
-export const UploadTextSchema = z.string().trim().min(1, "Must not be empty.").max(200, "Must not exceed 200 characters.");
+export const UploadIdSchema = z
+  .string()
+  .trim()
+  .min(1, "Must not be empty.")
+  .max(100, "Must not exceed 100 characters.");
+export const UploadTextSchema = z
+  .string()
+  .trim()
+  .min(1, "Must not be empty.")
+  .max(200, "Must not exceed 200 characters.");
 export const UploadNotesSchema = z
   .string()
   .trim()
@@ -71,21 +79,18 @@ export const RegenerateUploadRequestInputSchema = z.object({ id: UploadIdSchema 
 export const ReserveUploadFileInputSchema = z
   .object({
     clientItemId: UploadUuidSchema,
-    sourceFilename: z
-      .string()
-      .refine((value) => sanitizeUploadFilename(value) !== null, {
-        message: "Must be a usable filename without directories or control characters.",
-      }),
+    sourceFilename: z.string().refine((value) => sanitizeUploadFilename(value) !== null, {
+      message: "Must be a usable filename without directories or control characters.",
+    }),
     declaredMimeType: z.string().refine((value) => isAllowedMimeType(value), {
       message: "Declared MIME type is not an allowed format.",
     }),
     expectedByteSize: z.coerce.number().int().min(1, "Must be at least 1 byte."),
   })
   .strict()
-  .refine(
-    (input) => input.expectedByteSize <= maxBytesForMimeType(input.declaredMimeType),
-    { message: "File exceeds the maximum byte size for its format." },
-  );
+  .refine((input) => input.expectedByteSize <= maxBytesForMimeType(input.declaredMimeType), {
+    message: "File exceeds the maximum byte size for its format.",
+  });
 export type ReserveUploadFileInput = z.infer<typeof ReserveUploadFileInputSchema>;
 
 // -------------------------------------------------------------
@@ -133,26 +138,32 @@ export const FinalizeUploadInputSchema = z
     items: z.array(FinalizeItemSchema).min(1, "At least one item is required.").max(50),
   })
   .strict()
-  .refine((input) => {
-    const ids = new Set<string>();
-    for (const item of input.items) {
-      if (ids.has(item.clientItemId)) {
-        return false;
-      }
-      ids.add(item.clientItemId);
-    }
-    return true;
-  }, { message: "Duplicate clientItemId across items." })
-  .refine((input) => {
-    const fileIds = new Set<string>();
-    for (const item of input.items) {
-      if (item.type === "FILE") {
-        if (fileIds.has(item.fileId)) {
+  .refine(
+    (input) => {
+      const ids = new Set<string>();
+      for (const item of input.items) {
+        if (ids.has(item.clientItemId)) {
           return false;
         }
-        fileIds.add(item.fileId);
+        ids.add(item.clientItemId);
       }
-    }
-    return true;
-  }, { message: "Duplicate fileId across items." });
+      return true;
+    },
+    { message: "Duplicate clientItemId across items." },
+  )
+  .refine(
+    (input) => {
+      const fileIds = new Set<string>();
+      for (const item of input.items) {
+        if (item.type === "FILE") {
+          if (fileIds.has(item.fileId)) {
+            return false;
+          }
+          fileIds.add(item.fileId);
+        }
+      }
+      return true;
+    },
+    { message: "Duplicate fileId across items." },
+  );
 export type FinalizeUploadInput = z.infer<typeof FinalizeUploadInputSchema>;

@@ -174,7 +174,10 @@ export function mapRevisionToDto(
 ): RevisionDto {
   // Representations sort createdAt ascending then id ascending.
   const representations = [...revision.representations]
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .sort(
+      (a, b) =>
+        a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    )
     .map((representation) => mapRepresentationToDto(representation, trustedOrigin));
 
   return {
@@ -232,7 +235,8 @@ export function mapAssetDetailToDto(
 
   const latestRevision = revisions[0] ?? null;
   const latestRevisionNumber = latestRevision?.revisionNumber ?? null;
-  const primary = latestRevision?.representations.find((representation) => representation.isPrimary) ?? null;
+  const primary =
+    latestRevision?.representations.find((representation) => representation.isPrimary) ?? null;
 
   return {
     id: asset.id,

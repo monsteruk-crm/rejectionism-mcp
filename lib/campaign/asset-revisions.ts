@@ -73,8 +73,7 @@ export async function createRevisionTx(
 
   // Empty new revision: DRAFT when previously MISSING, APPROVED, or DRAFT;
   // NEEDS_WORK remains NEEDS_WORK. SUPERSEDED never reaches this helper.
-  const statusAfter =
-    params.assetStatus === "NEEDS_WORK" ? "NEEDS_WORK" : "DRAFT";
+  const statusAfter = params.assetStatus === "NEEDS_WORK" ? "NEEDS_WORK" : "DRAFT";
 
   if (statusAfter !== params.assetStatus) {
     await tx.asset.update({
@@ -187,4 +186,3 @@ export function mapRevisionServiceError(
   }
   return handleServiceError(error);
 }
-

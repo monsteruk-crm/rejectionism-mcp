@@ -79,18 +79,16 @@ export async function createMemoryAction(
     content: (formData.get("content") as string | null)?.trim() ?? "",
     category: categoryOrDefault(formData.get("category") as string | null),
     key:
-      (formData.get("key") as string | null)?.trim() && (formData.get("key") as string)?.trim() !== ""
+      (formData.get("key") as string | null)?.trim() &&
+      (formData.get("key") as string)?.trim() !== ""
         ? (formData.get("key") as string).trim()
         : undefined,
     importance: parseIntInput(formData.get("importance"), 50),
     confidence: parseIntInput(formData.get("confidence"), 100),
     pinned: parseCheckInput(formData.get("pinned")),
-    sourceLabel:
-      (formData.get("sourceLabel") as string | null)?.trim() || null,
-    sourceUrl:
-      (formData.get("sourceUrl") as string | null)?.trim() || null,
-    expiresAt:
-      (formData.get("expiresAt") as string | null)?.trim() || null,
+    sourceLabel: (formData.get("sourceLabel") as string | null)?.trim() || null,
+    sourceUrl: (formData.get("sourceUrl") as string | null)?.trim() || null,
+    expiresAt: (formData.get("expiresAt") as string | null)?.trim() || null,
     tags: parseCsvTags(formData.get("tagsCsv") as string | null),
     relationships: [],
   };
@@ -121,8 +119,7 @@ export async function updateMemoryAction(
       title: (formData.get("title") as string | null)?.trim() || undefined,
       content: (formData.get("content") as string | null)?.trim() || undefined,
       category: ((formData.get("category") as string | null)?.trim() || undefined) as
-        | RememberMemoryInput["category"]
-        | undefined,
+        RememberMemoryInput["category"] | undefined,
       importance: formData.has("importance")
         ? parseIntInput(formData.get("importance"), 50)
         : undefined,
@@ -133,15 +130,21 @@ export async function updateMemoryAction(
       sourceLabel:
         (formData.get("sourceLabel") as string | null) === null
           ? undefined
-          : ((formData.get("sourceLabel") as string).trim() === "" ? null : ((formData.get("sourceLabel") as string).trim())),
+          : (formData.get("sourceLabel") as string).trim() === ""
+            ? null
+            : (formData.get("sourceLabel") as string).trim(),
       sourceUrl:
         (formData.get("sourceUrl") as string | null) === null
           ? undefined
-          : ((formData.get("sourceUrl") as string).trim() === "" ? null : ((formData.get("sourceUrl") as string).trim())),
+          : (formData.get("sourceUrl") as string).trim() === ""
+            ? null
+            : (formData.get("sourceUrl") as string).trim(),
       expiresAt:
         (formData.get("expiresAt") as string | null) === null
           ? undefined
-          : ((formData.get("expiresAt") as string).trim() === "" ? null : ((formData.get("expiresAt") as string).trim())),
+          : (formData.get("expiresAt") as string).trim() === ""
+            ? null
+            : (formData.get("expiresAt") as string).trim(),
     },
   };
 
@@ -169,18 +172,16 @@ export async function supersedeMemoryAction(
       content: (formData.get("content") as string | null)?.trim() ?? "",
       category: categoryOrDefault(formData.get("category") as string | null),
       key:
-        (formData.get("key") as string | null)?.trim() && (formData.get("key") as string)?.trim() !== ""
+        (formData.get("key") as string | null)?.trim() &&
+        (formData.get("key") as string)?.trim() !== ""
           ? (formData.get("key") as string).trim()
           : null,
       importance: parseIntInput(formData.get("importance"), 50),
       confidence: parseIntInput(formData.get("confidence"), 100),
       pinned: parseCheckInput(formData.get("pinned")),
-      sourceLabel:
-        (formData.get("sourceLabel") as string | null)?.trim() || null,
-      sourceUrl:
-        (formData.get("sourceUrl") as string | null)?.trim() || null,
-      expiresAt:
-        (formData.get("expiresAt") as string | null)?.trim() || null,
+      sourceLabel: (formData.get("sourceLabel") as string | null)?.trim() || null,
+      sourceUrl: (formData.get("sourceUrl") as string | null)?.trim() || null,
+      expiresAt: (formData.get("expiresAt") as string | null)?.trim() || null,
       tags: parseCsvTags(formData.get("tagsCsv") as string | null),
       relationships: [],
     },

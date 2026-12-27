@@ -16,7 +16,8 @@ describe("lib/campaign/memory-relevance", () => {
     id: "mem-1",
     key: null,
     title: "Papal artwork guidelines",
-    content: "Papal imagery should look authentically ecclesiastical before the joke becomes obvious.",
+    content:
+      "Papal imagery should look authentically ecclesiastical before the joke becomes obvious.",
     sourceLabel: null,
     category: "CREATIVE_DIRECTION",
     status: "ACTIVE",
@@ -114,7 +115,12 @@ describe("lib/campaign/memory-relevance", () => {
     );
 
     const query = prepareRecallQuery("nonexistent query phrase", undefined, undefined);
-    const ranked = rankMemoryCandidates(pinnedItems, query, { includePinned: true, limit: 10 }, fixedNow);
+    const ranked = rankMemoryCandidates(
+      pinnedItems,
+      query,
+      { includePinned: true, limit: 10 },
+      fixedNow,
+    );
 
     const ambientOnly = ranked.filter((r) => r.tier === "ambient");
     expect(ambientOnly.length).toBeLessThanOrEqual(3);

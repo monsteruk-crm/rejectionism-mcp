@@ -240,7 +240,9 @@ async function main() {
     // Detail reads reuse IDs from successful lists; empty or unavailable lists
     // are explicit SKIPs, never passes.
     const { checks: detailChecks, skips: detailSkips } = buildDetailChecks(listResults);
-    console.log(`Executing detail read checks (${detailChecks.length}, skipped ${detailSkips.length})...`);
+    console.log(
+      `Executing detail read checks (${detailChecks.length}, skipped ${detailSkips.length})...`,
+    );
     for (const skip of detailSkips) {
       skips.push(`${skip.tool}: ${skip.reason}`);
       console.log(formatCheckSkipped(skip.tool, skip.reason));

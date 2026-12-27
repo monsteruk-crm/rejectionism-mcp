@@ -38,8 +38,15 @@ async function main() {
 
   runStep("Readiness Check", "node", ["scripts/check-readiness.mjs", `--origin=${origin}`]);
   runStep("Smoke Client Read Tests (/api/mcp)", "node", ["scripts/test-client.mjs", origin]);
-  runStep("Smoke Client Read Tests (/mcp)", "node", ["scripts/test-client.mjs", origin, "--path=/mcp"]);
-  runStep("MCP Protocol Suite (/api/mcp and /mcp)", "node", ["scripts/test-mcp.mjs", `--origin=${origin}`]);
+  runStep("Smoke Client Read Tests (/mcp)", "node", [
+    "scripts/test-client.mjs",
+    origin,
+    "--path=/mcp",
+  ]);
+  runStep("MCP Protocol Suite (/api/mcp and /mcp)", "node", [
+    "scripts/test-mcp.mjs",
+    `--origin=${origin}`,
+  ]);
 
   console.log("\n======================================================");
   console.log("ALL FUNCTIONAL VERIFICATION STEPS PASSED SUCCESSFULLY!");

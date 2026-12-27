@@ -185,13 +185,7 @@ export type MemorySort = z.infer<typeof MemorySortSchema>;
 export const MemoryWriteSourceSchema = z.enum(["admin", "mcp", "system"]);
 export type MemoryWriteSource = z.infer<typeof MemoryWriteSourceSchema>;
 
-export const MutationSourceSchema = z.enum([
-  "admin",
-  "mcp",
-  "seed",
-  "system",
-  "public-upload",
-]);
+export const MutationSourceSchema = z.enum(["admin", "mcp", "seed", "system", "public-upload"]);
 export type MutationSource = z.infer<typeof MutationSourceSchema>;
 
 // Pagination

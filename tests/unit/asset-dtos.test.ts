@@ -48,7 +48,10 @@ describe("asset DTO mapping", () => {
   });
 
   it("drops byte sizes beyond the safe integer range and keeps nulls explicit", () => {
-    const unsafe = mapRepresentationToDto(representation({ byteSize: BigInt("9007199254740993") }) as never, ORIGIN);
+    const unsafe = mapRepresentationToDto(
+      representation({ byteSize: BigInt("9007199254740993") }) as never,
+      ORIGIN,
+    );
     expect(unsafe.byteSize).toBeNull();
 
     const missing = mapRepresentationToDto(representation({ byteSize: null }) as never, ORIGIN);
@@ -58,7 +61,9 @@ describe("asset DTO mapping", () => {
   it("derives private retrieval links only when a trusted origin is configured", () => {
     const withOrigin = mapRepresentationToDto(representation() as never, ORIGIN);
     expect(withOrigin.openUrl).toBe(`${ORIGIN}/api/assets/representations/rep_1/file`);
-    expect(withOrigin.downloadUrl).toBe(`${ORIGIN}/api/assets/representations/rep_1/file?download=1`);
+    expect(withOrigin.downloadUrl).toBe(
+      `${ORIGIN}/api/assets/representations/rep_1/file?download=1`,
+    );
 
     const withoutOrigin = mapRepresentationToDto(representation() as never, null);
     expect(withoutOrigin.openUrl).toBeNull();
@@ -153,14 +158,23 @@ describe("asset DTO mapping", () => {
   });
 
   it("projects the vector-master flag per representation and per revision", () => {
-    const plain = mapRepresentationToDto(representation({ isVectorMaster: false }) as never, ORIGIN);
+    const plain = mapRepresentationToDto(
+      representation({ isVectorMaster: false }) as never,
+      ORIGIN,
+    );
     expect(plain.isVectorMaster).toBe(false);
 
-    const master = mapRepresentationToDto(representation({ isVectorMaster: true, isPrimary: true }) as never, ORIGIN);
+    const master = mapRepresentationToDto(
+      representation({ isVectorMaster: true, isPrimary: true }) as never,
+      ORIGIN,
+    );
     expect(master.isVectorMaster).toBe(true);
     expect(master.isPrimary).toBe(true);
 
-    const legacyRow = mapRepresentationToDto(representation({ isVectorMaster: undefined }) as never, ORIGIN);
+    const legacyRow = mapRepresentationToDto(
+      representation({ isVectorMaster: undefined }) as never,
+      ORIGIN,
+    );
     expect(legacyRow.isVectorMaster).toBe(false);
 
     const revision = mapRevisionToDto(
@@ -190,7 +204,9 @@ describe("asset DTO mapping", () => {
         label: null,
         notes: null,
         createdAt: CREATED,
-        representations: [representation({ id: "rep_png", isPrimary: true, isVectorMaster: false })],
+        representations: [
+          representation({ id: "rep_png", isPrimary: true, isVectorMaster: false }),
+        ],
       } as never,
       ORIGIN,
     );
@@ -218,7 +234,9 @@ describe("asset DTO mapping", () => {
             label: null,
             notes: null,
             createdAt: CREATED,
-            representations: [representation({ id: "rep_old_svg", isPrimary: false, isVectorMaster: true })],
+            representations: [
+              representation({ id: "rep_old_svg", isPrimary: false, isVectorMaster: true }),
+            ],
           },
           {
             id: "rev_2",
@@ -227,7 +245,9 @@ describe("asset DTO mapping", () => {
             label: null,
             notes: null,
             createdAt: CREATED,
-            representations: [representation({ id: "rep_new_png", isPrimary: true, isVectorMaster: false })],
+            representations: [
+              representation({ id: "rep_new_png", isPrimary: true, isVectorMaster: false }),
+            ],
           },
         ],
       } as never,
@@ -246,7 +266,11 @@ describe("asset DTO mapping", () => {
     expect(computeLegacyReferenceWarning(null, "https://x.example/a.png")).toBe(false);
     expect(computeLegacyReferenceWarning("   ", "https://x.example/a.png")).toBe(false);
     expect(computeLegacyReferenceWarning("https://x.example/a.png", null)).toBe(false);
-    expect(computeLegacyReferenceWarning("https://x.example/a.png", "https://x.example/a.png")).toBe(false);
-    expect(computeLegacyReferenceWarning("https://x.example/old.png", "https://x.example/new.png")).toBe(true);
+    expect(
+      computeLegacyReferenceWarning("https://x.example/a.png", "https://x.example/a.png"),
+    ).toBe(false);
+    expect(
+      computeLegacyReferenceWarning("https://x.example/old.png", "https://x.example/new.png"),
+    ).toBe(true);
   });
 });

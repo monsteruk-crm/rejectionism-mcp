@@ -2,11 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdminAction } from "@/lib/auth/boundaries";
-import {
-  createUploadRequest,
-  revokeUploadRequest,
-  regenerateUploadRequest,
-} from "@/lib/campaign";
+import { createUploadRequest, revokeUploadRequest, regenerateUploadRequest } from "@/lib/campaign";
 import type { ActionResult } from "../_components/form-feedback";
 
 function stringOrNull(val: FormDataEntryValue | null): string | null {
@@ -96,7 +92,12 @@ export async function revokeUploadRequestAction(
 }
 
 export async function regenerateUploadRequestAction(
-  _prevState: ActionResult<{ id: string; replacedId: string; uploadUrl: string; expiresAt: string }> | null,
+  _prevState: ActionResult<{
+    id: string;
+    replacedId: string;
+    uploadUrl: string;
+    expiresAt: string;
+  }> | null,
   formData: FormData,
 ): Promise<ActionResult<{ id: string; replacedId: string; uploadUrl: string; expiresAt: string }>> {
   await requireAdminAction();

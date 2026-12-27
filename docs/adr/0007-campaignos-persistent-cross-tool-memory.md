@@ -47,14 +47,14 @@ external client is explicitly NOT a durable memory.
 
 ### Distinctions
 
-| Concern | Role | Authoritative precedence |
-| --- | --- | --- |
-| `Canon` | official, mutable-by-design truth | outranks Memory when they contradict |
-| `Decision` | rationale for an authoritative choice | precedes historical Memory |
-| `WorkItem` | something that must be done | operational scheduling |
-| `Asset` | visual media, revisions, representations | concrete deliverables |
-| `Activity` | audit of mutations | governed by ADR 0002 |
-| `CampaignMemory` | durable cross-session operational context | intentionally selective |
+| Concern          | Role                                      | Authoritative precedence             |
+| ---------------- | ----------------------------------------- | ------------------------------------ |
+| `Canon`          | official, mutable-by-design truth         | outranks Memory when they contradict |
+| `Decision`       | rationale for an authoritative choice     | precedes historical Memory           |
+| `WorkItem`       | something that must be done               | operational scheduling               |
+| `Asset`          | visual media, revisions, representations  | concrete deliverables                |
+| `Activity`       | audit of mutations                        | governed by ADR 0002                 |
+| `CampaignMemory` | durable cross-session operational context | intentionally selective              |
 
 Memory is **not** chat history, transcript, chain-of-thought, every-message
 capture, raw tool output, or resolved transient errors. Memory is curated

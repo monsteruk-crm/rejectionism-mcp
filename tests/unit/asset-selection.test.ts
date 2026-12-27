@@ -82,7 +82,13 @@ describe("representation selection", () => {
   it("ranks an exact purpose match first, ahead of dimensions", () => {
     const candidates = [
       candidate({ id: "big", mimeType: "image/png", width: 2048, height: 2048 }),
-      candidate({ id: "social", mimeType: "image/png", width: 1000, height: 1000, variant: "Social Card" }),
+      candidate({
+        id: "social",
+        mimeType: "image/png",
+        width: 1000,
+        height: 1000,
+        variant: "Social Card",
+      }),
     ];
     const result = selectRepresentation(
       candidates,

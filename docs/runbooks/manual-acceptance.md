@@ -9,6 +9,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ## 1. Prerequisites and Local Environment
 
 1. **Environment Configuration (`.env.local`)**:
+
    ```bash
    # Operational PostgreSQL database
    MCP_PRISMA_DATABASE_URL="postgresql://user:pass@host:5432/dbname"
@@ -40,6 +41,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ## 2. Admin UI Acceptance Scenarios
 
 ### Scenario 1: Authentication Boundaries & Session Management
+
 1. **Public Landing (`GET /`)**:
    - Navigate to `http://localhost:3000/`.
    - Verify: Static introduction renders with "Enter HQ" button. No campaign data, counters, or test-mode banners are visible.
@@ -58,6 +60,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ---
 
 ### Scenario 2: Dashboard & Register Navigation
+
 1. Log in to `/admin`.
 2. **Dashboard Metrics**:
    - Verify status summary cards render with real counts: Work Items by status, Assets (including Missing/Draft/Approved counters), Websites, Content Items, Contacts, and Recent Decisions.
@@ -69,6 +72,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ---
 
 ### Scenario 3: Human Asset Creation, Revisions, and Representations
+
 1. **Create Metadata-Only Asset**:
    - Navigate to `/admin/assets` and click **New Asset**.
    - Enter Name: `Primary Rejectionism Seal`, Kind: `seal`, Status: `DRAFT`, Notes: `Official seal master`. Leave URL empty.
@@ -96,6 +100,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ---
 
 ### Scenario 4: Generic Tags and Directed Relationships
+
 1. **Tagging Entities**:
    - Open any Work Item, Canon Entry, Asset, Website, Content Item, or Contact.
    - In the **Tags** section, enter `Campaign 2026` and click **Add Tag**.
@@ -117,6 +122,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ---
 
 ### Scenario 5: Upload Links & Contributor Submission Flow
+
 1. **Create Upload Link**:
    - Navigate to `/admin/upload-links` -> **Create Upload Link**.
    - Title: `Kommissar Banner Submissions`, Max Items: `5`, Expiry: `7 days`, Target: `Primary Rejectionism Seal` (Revision 2).
@@ -140,6 +146,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ---
 
 ### Scenario 6: Admin Bulk Upload with Direct Blob Storage
+
 1. Log in to `/admin`.
 2. Navigate to `/admin/assets/upload` (or click **Bulk Upload** on `/admin/assets`).
 3. Select grouping mode:
@@ -156,6 +163,7 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 ---
 
 ### Scenario 7: Global Search
+
 1. In the Admin header, locate the global search bar.
 2. Enter search query `Rejectionism`.
 3. Verify: Results return matching items across all registers (Work Items, Canon, Decisions, Assets, Websites, Content, Contacts) with direct navigation links and highlighted snippets.
@@ -172,6 +180,7 @@ Two different checks are involved and must be reported separately:
 - **Invocations** — the smoke client executes a selected set of read families plus detail reads for any list that returned an ID. It never invokes all 56 tools.
 
 ### Option A: Testing with `scripts/test-client.mjs`
+
 ```bash
 # 1. Unauthenticated rejection (must return HTTP 401 on each path)
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/mcp
@@ -258,11 +267,17 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
    - Expected: revision ID unchanged, representation count +2, labels/dimensions/purposes/size correct, original PNG still **Primary**, original digest unchanged.
 4. Open a **fresh private window** (no admin session). Create a revision-targeted contributor link:
    ```json
-   { "title": "af-<date>-a2 late svg", "targetAssetId": "<assetId>", "targetRevisionId": "<revisionId>", "maxItems": 2, "expiresInDays": 1 }
+   {
+     "title": "af-<date>-a2 late svg",
+     "targetAssetId": "<assetId>",
+     "targetRevisionId": "<revisionId>",
+     "maxItems": 2,
+     "expiresInDays": 1
+   }
    ```
    Expected: a one-time `http://localhost:3000/upload/<token>` URL; open it, submit the SVG (and optionally the print PDF). Confirm that a reload shows a receipt without further submission controls.
 5. Reload the detail page.
-   - Expected: same revision ID, SVG present with `Scalable` for dimensions and **◆ Vector Master** *not* set automatically; asset status follows the existing append policy (`APPROVED` → `DRAFT` is acceptable and expected when a new pending representation is appended).
+   - Expected: same revision ID, SVG present with `Scalable` for dimensions and **◆ Vector Master** _not_ set automatically; asset status follows the existing append policy (`APPROVED` → `DRAFT` is acceptable and expected when a new pending representation is appended).
 
 ### A3 — Vector master is independent of primary
 
@@ -297,7 +312,10 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
    Expected: `selection.matchedRepresentationId` = social WebP; `reason` cites the exact purpose match; `unmetPreferences` empty.
 2. Dimension-based selection:
    ```json
-   { "id": "<assetId>", "selection": { "format": "png", "width": 512, "height": 512, "purpose": "Website" } }
+   {
+     "id": "<assetId>",
+     "selection": { "format": "png", "width": 512, "height": 512, "purpose": "Website" }
+   }
    ```
    Expected: website PNG, exact dimensions.
 3. Unavailable format:
@@ -307,7 +325,10 @@ MCP arguments below are pasted into MCP Inspector (**List Tools** → select too
    Expected when no PDF exists: `matchedRepresentationId: null`, a no-match `reason`, `unmetPreferences` naming the format. No silent fallback to another format.
 4. Derivative advertisement, then retrieval:
    ```json
-   { "id": "<assetId>", "derivative": { "format": "webp", "width": 256, "representationId": "<socialWebpId>" } }
+   {
+     "id": "<assetId>",
+     "derivative": { "format": "webp", "width": 256, "representationId": "<socialWebpId>" }
+   }
    ```
    ```bash
    curl -fsS -H "Authorization: Bearer $CAMPAIGNOS_PASSWORD" \

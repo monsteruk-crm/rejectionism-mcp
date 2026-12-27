@@ -18,9 +18,7 @@ import { checkOrigin } from "./origin";
  * parallel, so each boundary is guarded independently.
  */
 
-export type McpAuthOutcome =
-  | { ok: true }
-  | { ok: false; response: NextResponse };
+export type McpAuthOutcome = { ok: true } | { ok: false; response: NextResponse };
 
 export function mcpUnauthorizedResponse(): NextResponse {
   return NextResponse.json(
@@ -79,9 +77,9 @@ export async function requireAdminAction(): Promise<void> {
  * credential passes. A supplied Origin must match the configured origin, while
  * non-browser clients may omit Origin entirely.
  */
-export async function authenticateMcpRequest(
-  request: { headers: { get(name: string): string | null } },
-): Promise<McpAuthOutcome> {
+export async function authenticateMcpRequest(request: {
+  headers: { get(name: string): string | null };
+}): Promise<McpAuthOutcome> {
   const originHeader = request.headers.get("origin");
   if (checkOrigin(originHeader, "mcp") === "rejected") {
     return { ok: false, response: mcpUnauthorizedResponse() };

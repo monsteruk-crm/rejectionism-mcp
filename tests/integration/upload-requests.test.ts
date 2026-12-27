@@ -34,7 +34,9 @@ function expectFail(
   code: string,
 ): void {
   if (result.ok) {
-    throw new Error(`Expected failure with code ${code} but got success: ${JSON.stringify(result.data)}`);
+    throw new Error(
+      `Expected failure with code ${code} but got success: ${JSON.stringify(result.data)}`,
+    );
   }
   expect(result.ok).toBe(false);
   expect(result.error.code).toBe(code);
@@ -247,10 +249,17 @@ describe("Upload request lifecycle", () => {
     );
     knownAssetIds.push(otherAsset.id);
     expectFail(
-      await createUploadRequest({ title: "mismatch", targetAssetId: otherAsset.id, targetRevisionId: revision.id }),
+      await createUploadRequest({
+        title: "mismatch",
+        targetAssetId: otherAsset.id,
+        targetRevisionId: revision.id,
+      }),
       "VALIDATION_ERROR",
     );
-    expectFail(await createUploadRequest({ title: "missing", targetAssetId: "missing-target" }), "NOT_FOUND");
+    expectFail(
+      await createUploadRequest({ title: "missing", targetAssetId: "missing-target" }),
+      "NOT_FOUND",
+    );
     expectFail(
       await createUploadRequest({ title: "missing-rev", targetRevisionId: "missing-revision" }),
       "NOT_FOUND",
@@ -274,9 +283,9 @@ describe("Upload request lifecycle", () => {
     expectOk(await revokeUploadRequest({ id: revoked.id }));
     // Idempotent repeat: no state change and no new Activity.
     expectOk(await revokeUploadRequest({ id: revoked.id }));
-    expect(
-      await getPrisma().activity.count({ where: { entityId: revoked.id } }),
-    ).toBe(revokedBefore + 1);
+    expect(await getPrisma().activity.count({ where: { entityId: revoked.id } })).toBe(
+      revokedBefore + 1,
+    );
     expectFail(await revokeUploadRequest({ id: "missing-request" }), "NOT_FOUND");
 
     const original = await createOpenRequest({ targetAssetId: `${runId}-target` });
@@ -826,9 +835,7 @@ describe("Atomic finalization", () => {
     const file = await reserveAndVerifyPng(request, provider, crypto.randomUUID());
 
     // An intervening mutation invalidates the captured target version.
-    expectOk(
-      await updateAsset({ id: asset.id, expectedVersion: 1, changes: { notes: "edited" } }),
-    );
+    expectOk(await updateAsset({ id: asset.id, expectedVersion: 1, changes: { notes: "edited" } }));
     expectFail(
       await finalizeUploadRequest(request.rawToken, {
         submissionKey: crypto.randomUUID(),
@@ -863,7 +870,11 @@ describe("Atomic finalization", () => {
     const regenerated = expectOk(await regenerateUploadRequest({ id: request.id }));
     requestIds.push(regenerated.id);
     const regeneratedToken = rawTokenFrom(regenerated.uploadUrl);
-    const newFile = await reserveAndVerifyPng({ id: regenerated.id, rawToken: regeneratedToken }, provider, crypto.randomUUID());
+    const newFile = await reserveAndVerifyPng(
+      { id: regenerated.id, rawToken: regeneratedToken },
+      provider,
+      crypto.randomUUID(),
+    );
 
     expectFail(
       await finalizeUploadRequest(regeneratedToken, {
@@ -1076,9 +1087,7 @@ describe("Atomic finalization", () => {
     expect(repsAfter).toHaveLength(3);
     expect(repsAfter.filter((rep) => rep.isPrimary)).toHaveLength(1);
     expect(repsAfter.find((rep) => rep.isPrimary)?.storageType).toBe("EXTERNAL_URL");
-    expect(
-      (await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })).version,
-    ).toBe(3);
+    expect((await prisma.asset.findUniqueOrThrow({ where: { id: asset.id } })).version).toBe(3);
   });
 
   test("rejects foreign files, mismatches, unverified files, and terminal requests", async () => {
@@ -1141,9 +1150,10 @@ describe("Atomic finalization", () => {
           {
             clientItemId: pendingId,
             type: "FILE" as const,
-            fileId: expectOk(
-              await getUploadRequest({ id: request.id }),
-            ).files.find((file) => file.clientItemId === pendingId)?.id ?? "",
+            fileId:
+              expectOk(await getUploadRequest({ id: request.id })).files.find(
+                (file) => file.clientItemId === pendingId,
+              )?.id ?? "",
             name: "Pending",
             kind: "artwork",
             notes: runId,
@@ -1290,7 +1300,10 @@ describe("Abandoned file cleanup", () => {
     // expiry check requires expiresAt > createdAt, so both move together.
     const cutoff = new Date(Date.now() - 25 * 60 * 60 * 1000);
     await expireRequest(expired.id);
-    await prisma.uploadRequest.update({ where: { id: submitted.id }, data: { submittedAt: cutoff } });
+    await prisma.uploadRequest.update({
+      where: { id: submitted.id },
+      data: { submittedAt: cutoff },
+    });
     await prisma.uploadRequest.update({ where: { id: revoked.id }, data: { revokedAt: cutoff } });
     await prisma.uploadFile.updateMany({
       where: { uploadRequestId: { in: [expired.id, submitted.id, revoked.id] } },

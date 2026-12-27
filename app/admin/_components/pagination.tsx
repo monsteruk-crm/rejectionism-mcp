@@ -50,7 +50,8 @@ export function Pagination({
       <div className="text-xs uppercase text-ink/80">
         Showing <span className="font-bold text-ink">{startItem}</span> to{" "}
         <span className="font-bold text-ink">{endItem}</span> of{" "}
-        <span className="font-bold text-ink">{total}</span> records (Page {currentPage} of {totalPages})
+        <span className="font-bold text-ink">{total}</span> records (Page {currentPage} of{" "}
+        {totalPages})
       </div>
 
       <div className="flex items-center gap-2">

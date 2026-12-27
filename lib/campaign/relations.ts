@@ -2,7 +2,12 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
-import { entityHref, findEntityTitleTx, getEntityTitles, toOriginalEntityType } from "./entity-refs";
+import {
+  entityHref,
+  findEntityTitleTx,
+  getEntityTitles,
+  toOriginalEntityType,
+} from "./entity-refs";
 import {
   GetRelationshipsQuerySchema,
   LinkEntitiesInputSchema,
@@ -81,7 +86,10 @@ export async function linkEntities(
   }
 
   if (input.relationType === "USES_ASSET" && input.to.entityType !== "ASSET") {
-    return fail("VALIDATION_ERROR", "USES_ASSET relations require the target entity to be an ASSET.");
+    return fail(
+      "VALIDATION_ERROR",
+      "USES_ASSET relations require the target entity to be an ASSET.",
+    );
   }
 
   for (let attempt = 0; attempt < MAX_SET_ATTEMPTS; attempt += 1) {
@@ -170,10 +178,7 @@ export async function linkEntities(
         );
       }
       if (message === "NOT_FOUND_TO") {
-        return fail(
-          "NOT_FOUND",
-          `${input.to.entityType} entity ${input.to.entityId} not found.`,
-        );
+        return fail("NOT_FOUND", `${input.to.entityType} entity ${input.to.entityId} not found.`);
       }
       if (message === "RELATION_NOTE_CONFLICT") {
         return fail(
@@ -240,7 +245,9 @@ export async function unlinkEntities(
 
 export async function getRelationships(
   rawQuery: unknown,
-): Promise<ServiceResult<{ items: DirectedRelationDto[]; total: number; limit: number; offset: number }>> {
+): Promise<
+  ServiceResult<{ items: DirectedRelationDto[]; total: number; limit: number; offset: number }>
+> {
   const parsed = GetRelationshipsQuerySchema.safeParse(rawQuery);
   if (!parsed.success) {
     return handleServiceError(parsed.error);

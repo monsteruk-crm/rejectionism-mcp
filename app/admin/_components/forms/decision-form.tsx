@@ -6,11 +6,7 @@ import { recordDecisionAction } from "@/app/admin/actions";
 import { FormFeedback } from "../form-feedback";
 import { FieldError } from "../field-error";
 
-export function RecordDecisionForm({
-  supersedesIdDefault,
-}: {
-  supersedesIdDefault?: string;
-}) {
+export function RecordDecisionForm({ supersedesIdDefault }: { supersedesIdDefault?: string }) {
   const [state, formAction, isPending] = useActionState(recordDecisionAction, null);
   const [canonMode, setCanonMode] = useState<"none" | "create" | "update">("none");
   const [key, setKey] = useState(0);
@@ -51,7 +47,10 @@ export function RecordDecisionForm({
       ) : (
         <form key={key} action={formAction} className="mt-4 space-y-4 text-xs font-sans">
           <div>
-            <label htmlFor="decision-subject" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="decision-subject"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Subject *
             </label>
             <input
@@ -63,11 +62,17 @@ export function RecordDecisionForm({
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="e.g. Movement Nomenclature Policy"
             />
-            <FieldError id="subject-error" errors={state && !state.ok ? state.fieldErrors?.subject : null} />
+            <FieldError
+              id="subject-error"
+              errors={state && !state.ok ? state.fieldErrors?.subject : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="decision-body" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="decision-body"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Decision *
             </label>
             <textarea
@@ -79,11 +84,17 @@ export function RecordDecisionForm({
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="The binding policy or statement"
             />
-            <FieldError id="decision-error" errors={state && !state.ok ? state.fieldErrors?.decision : null} />
+            <FieldError
+              id="decision-error"
+              errors={state && !state.ok ? state.fieldErrors?.decision : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="decision-rationale" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="decision-rationale"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Rationale *
             </label>
             <textarea
@@ -95,11 +106,17 @@ export function RecordDecisionForm({
               className="mt-1 w-full border-2 border-ink bg-cream p-2 text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="Why this was decided and historical context"
             />
-            <FieldError id="rationale-error" errors={state && !state.ok ? state.fieldErrors?.rationale : null} />
+            <FieldError
+              id="rationale-error"
+              errors={state && !state.ok ? state.fieldErrors?.rationale : null}
+            />
           </div>
 
           <div>
-            <label htmlFor="decision-supersedesId" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="decision-supersedesId"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Supersedes Decision ID (Optional)
             </label>
             <input
@@ -111,12 +128,18 @@ export function RecordDecisionForm({
               className="mt-1 w-full border-2 border-ink bg-cream p-2 font-mono text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"
               placeholder="ID of previous decision superseded by this one"
             />
-            <FieldError id="supersedesId-error" errors={state && !state.ok ? state.fieldErrors?.supersedesId : null} />
+            <FieldError
+              id="supersedesId-error"
+              errors={state && !state.ok ? state.fieldErrors?.supersedesId : null}
+            />
           </div>
 
           {/* Canon Atomic Mutation Disclosure */}
           <div className="border-t-2 border-ink/20 pt-4">
-            <label htmlFor="updateCanonMode" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="updateCanonMode"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Atomic Canon Update (Optional)
             </label>
             <select
@@ -135,7 +158,10 @@ export function RecordDecisionForm({
           {canonMode !== "none" && (
             <div className="space-y-3 rounded border border-ink/40 bg-cream p-3">
               <div>
-                <label htmlFor="canonKey" className="block font-heading text-[11px] font-bold uppercase text-ink">
+                <label
+                  htmlFor="canonKey"
+                  className="block font-heading text-[11px] font-bold uppercase text-ink"
+                >
                   Canon Key *
                 </label>
                 <input
@@ -149,7 +175,10 @@ export function RecordDecisionForm({
               </div>
 
               <div>
-                <label htmlFor="canonValue" className="block font-heading text-[11px] font-bold uppercase text-ink">
+                <label
+                  htmlFor="canonValue"
+                  className="block font-heading text-[11px] font-bold uppercase text-ink"
+                >
                   Canon Value *
                 </label>
                 <textarea
@@ -163,7 +192,10 @@ export function RecordDecisionForm({
 
               {canonMode === "update" && (
                 <div>
-                  <label htmlFor="canonExpectedVersion" className="block font-heading text-[11px] font-bold uppercase text-ink">
+                  <label
+                    htmlFor="canonExpectedVersion"
+                    className="block font-heading text-[11px] font-bold uppercase text-ink"
+                  >
                     Canon Expected Version *
                   </label>
                   <input
@@ -179,7 +211,10 @@ export function RecordDecisionForm({
               )}
 
               <div>
-                <label htmlFor="canonCategory" className="block font-heading text-[11px] font-bold uppercase text-ink">
+                <label
+                  htmlFor="canonCategory"
+                  className="block font-heading text-[11px] font-bold uppercase text-ink"
+                >
                   Category {canonMode === "create" ? "*" : "(Optional)"}
                 </label>
                 <input
@@ -192,7 +227,10 @@ export function RecordDecisionForm({
               </div>
 
               <div>
-                <label htmlFor="canonNotes" className="block font-heading text-[11px] font-bold uppercase text-ink">
+                <label
+                  htmlFor="canonNotes"
+                  className="block font-heading text-[11px] font-bold uppercase text-ink"
+                >
                   Notes (Optional)
                 </label>
                 <input

@@ -12,8 +12,16 @@ import { isExternalHttpUrl } from "./external-url";
  */
 
 // Section 4 notation primitives.
-export const AssetIdSchema = z.string().trim().min(1, "Must not be empty.").max(100, "Must not exceed 100 characters.");
-export const AssetTextSchema = z.string().trim().min(1, "Must not be empty.").max(200, "Must not exceed 200 characters.");
+export const AssetIdSchema = z
+  .string()
+  .trim()
+  .min(1, "Must not be empty.")
+  .max(100, "Must not exceed 100 characters.");
+export const AssetTextSchema = z
+  .string()
+  .trim()
+  .min(1, "Must not be empty.")
+  .max(200, "Must not exceed 200 characters.");
 export const AssetNotesSchema = z
   .string()
   .trim()
@@ -21,7 +29,10 @@ export const AssetNotesSchema = z
   .optional()
   .nullable()
   .transform((value) => (value === "" || value === undefined ? null : value));
-export const AssetVersionSchema = z.coerce.number().int().min(1, "Version must be a positive integer.");
+export const AssetVersionSchema = z.coerce
+  .number()
+  .int()
+  .min(1, "Version must be a positive integer.");
 export const AssetHttpUrlSchema = z
   .string()
   .trim()
@@ -54,7 +65,9 @@ export const ExternalRepresentationInputSchema = RepresentationFieldsSchema.exte
   externalUrl: AssetHttpUrlSchema,
 }).strict();
 
-export interface ExternalRepresentationInput extends z.infer<typeof ExternalRepresentationInputSchema> {}
+export interface ExternalRepresentationInput extends z.infer<
+  typeof ExternalRepresentationInputSchema
+> {}
 
 // AssetMetadata: conceptual asset identity and workflow status.
 export const AssetMetadataSchema = z
@@ -124,7 +137,9 @@ export const SetPrimaryAssetRepresentationInputSchema = z
 
 export type CreateAssetRevisionInput = z.infer<typeof CreateAssetRevisionInputSchema>;
 export type AddAssetRepresentationInput = z.infer<typeof AddAssetRepresentationInputSchema>;
-export type SetPrimaryAssetRepresentationInput = z.infer<typeof SetPrimaryAssetRepresentationInputSchema>;
+export type SetPrimaryAssetRepresentationInput = z.infer<
+  typeof SetPrimaryAssetRepresentationInputSchema
+>;
 export type UpdateAssetDetailInput = z.infer<typeof UpdateAssetDetailInputSchema>;
 export type AddExternalAssetInput = z.infer<typeof AddExternalAssetInputSchema>;
 
@@ -147,7 +162,11 @@ export const SetAssetVectorMasterInputSchema = z
   .strict();
 export type SetAssetVectorMasterInput = z.infer<typeof SetAssetVectorMasterInputSchema>;
 
-const BoundedPixelSchema = z.coerce.number().int().min(1, "Must be at least 1 pixel.").max(32768, "Must not exceed 32768 pixels.");
+const BoundedPixelSchema = z.coerce
+  .number()
+  .int()
+  .min(1, "Must be at least 1 pixel.")
+  .max(32768, "Must not exceed 32768 pixels.");
 
 /**
  * Optional representation selection on the asset detail read. Everything is

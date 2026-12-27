@@ -10,30 +10,36 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 ## Complete Tool Inventory (56 Tools)
 
 ### Diagnostics (2 Tools)
+
 1. **`echo`**: Echo message back (`{ message: string(1..100) }`). Read-only `(true, true, false, false)`.
 2. **`check_database`**: Diagnostic query verifying PostgreSQL connectivity (`{}`). Read-only `(true, true, false, true)`.
 
 ### Operational Status & Activity (2 Tools)
+
 3. **`campaign_get_status`**: Operational overview (status counts, in-progress, blocked, top 3 next, missing assets, websites, decisions, activity). Read-only `(true, true, false, true)`.
 4. **`campaign_activity_feed`**: Auditable event log (`{ entityType?, entityId?, limit?, offset? }`). Read-only `(true, true, false, true)`. Ordered by `createdAt desc, id desc`.
 
 ### Work Items (4 Tools)
+
 5. **`campaign_list_work_items`**: List/filter work items by status, minPriority, dueBefore, search. Read-only `(true, true, false, true)`.
 6. **`campaign_get_work_item`**: Retrieve complete work item details (`{ id }`). Read-only `(true, true, false, true)`.
 7. **`campaign_create_work_item`**: Create a new work item. Moving to or creating in `DONE` status requires `evidenceUrl` or `completionNote`. `BLOCKED` requires `blockedReason`. Write `(false, false, false, true)`.
 8. **`campaign_update_work_item`**: Update work item with optimistic concurrency (`{ id, expectedVersion, changes, completionNote? }`). Write `(false, false, false, true)`.
 
 ### Canon Entries (3 Tools)
+
 9. **`campaign_get_canon`**: Query by unique key, category, or list all (`{ key?, category?, limit?, offset? }`). Read-only `(true, true, false, true)`.
 10. **`campaign_create_canon`**: Create a new canon fact, slogan, or role (`{ key, value, category, notes? }`). Write `(false, false, false, true)`.
 11. **`campaign_update_canon`**: Update value, category, notes with optimistic concurrency (`{ id, expectedVersion, changes }`). Key is immutable. Write `(false, false, false, true)`.
 
 ### Decisions (3 Tools)
+
 12. **`campaign_list_decisions`**: List decisions with supersession lineage (`{ limit?, offset? }`). Read-only `(true, true, false, true)`.
 13. **`campaign_get_decision`**: Retrieve decision record by ID (`{ id }`). Read-only `(true, true, false, true)`.
 14. **`campaign_record_decision`**: Record decision with optional supersession and atomic canon create/update (`{ subject, decision, rationale, supersedesId?, decidedAt?, updateCanon? }`). Write `(false, false, false, true)`.
 
 ### Visual Assets & Revisions (10 Tools)
+
 15. **`campaign_list_assets`**: Filter assets by status, kind, search substring, storageType (`BLOB` / `EXTERNAL_URL`), tags, or `missingVectorMaster: true` (assets whose **latest** revision carries no vector master; a master on older artwork does not count). Use `false` for assets with a master on the latest revision, or omit for both. Read-only `(true, true, false, true)`.
 16. **`campaign_get_asset`**: Full conceptual asset details, all revisions, representations, tags, and relations (`{ id, selection?, derivative? }`). Optional `selection` ranks existing representations of one revision; optional `derivative` advertises an authenticated resized-copy path without generating bytes. Read-only `(true, true, false, true)`.
 17. **`campaign_create_asset`**: Register conceptual asset metadata with empty revision 1 (`{ name, kind, status?, notes? }`). Write `(false, false, false, true)`.
@@ -46,6 +52,7 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 24. **`campaign_register_asset`**: Legacy compatibility registration / update tool. Write `(false, false, false, true)`.
 
 ### Upload Links & Capability Ingestion (5 Tools)
+
 25. **`campaign_create_upload_link`**: Create single-submission contributor upload request returning raw URL once (`{ title, instructions?, expiresInDays?, maxItems?, targetAssetId?, targetRevisionId? }`). Write `(false, false, false, true)`.
 26. **`campaign_list_upload_links`**: List contributor upload links by effective status (`OPEN`, `SUBMITTED`, `REVOKED`, `EXPIRED`) or target (`{ status?, targetAssetId?, limit?, offset? }`). Read-only `(true, true, false, true)`.
 27. **`campaign_get_upload_link`**: Retrieve contributor upload link details and reserved/uploaded files (`{ id }`). Read-only `(true, true, false, true)`.
@@ -53,24 +60,28 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 29. **`campaign_regenerate_upload_link`**: Replace an open upload request with a fresh token, a seven-day expiry, and a current target snapshot (`{ id }`). Write `(false, false, true, true)`.
 
 ### Websites & Domains (4 Tools)
+
 30. **`campaign_list_websites`**: List all registered domains, purposes, status, and URLs (`{ limit?, offset? }`). Read-only `(true, true, false, true)`.
 31. **`campaign_get_website`**: Retrieve website details (`{ id }`). Read-only `(true, true, false, true)`.
 32. **`campaign_create_website`**: Register new website domain (`{ name, domain, purpose, status?, repositoryUrl?, deploymentUrl?, notes? }`). Write `(false, false, false, true)`.
 33. **`campaign_update_website`**: Update website with optimistic concurrency (`{ id, expectedVersion, changes }`). Domain is immutable. Write `(false, false, false, true)`.
 
 ### Content Items (4 Tools)
+
 34. **`campaign_list_content`**: List scheduled or published content (`{ status?, limit?, offset? }`). Read-only `(true, true, false, true)`.
 35. **`campaign_get_content`**: Retrieve content item by ID (`{ id }`). Read-only `(true, true, false, true)`.
 36. **`campaign_create_content`**: Create content item (`{ title, format, channel, status?, scheduledFor?, publishedUrl?, notes? }`). Write `(false, false, false, true)`.
 37. **`campaign_update_content`**: Update content item with optimistic concurrency (`{ id, expectedVersion, changes }`). Write `(false, false, false, true)`.
 
 ### Contacts & Privacy Projections (4 Tools)
+
 38. **`campaign_list_contacts`**: List contacts. Summary by default; `includePrivateFields: true` includes email and notes (`{ includePrivateFields?, limit?, offset? }`). Read-only `(true, true, false, true)`.
 39. **`campaign_get_contact`**: Retrieve contact. Summary by default (`{ id, includePrivateFields? }`). Read-only `(true, true, false, true)`.
 40. **`campaign_create_contact`**: Register contact. Returns summary projection (`{ name, organization?, role?, email?, status?, notes? }`). Write `(false, false, false, true)`.
 41. **`campaign_update_contact`**: Update contact with optimistic concurrency (`{ id, expectedVersion, changes }`). Returns summary projection. Write `(false, false, false, true)`.
 
 ### Generic Tags & Directed Relationships (6 Tools)
+
 42. **`campaign_list_tags`**: List normalized tag definitions (`{ search?, limit?, offset? }`). Read-only `(true, true, false, true)`.
 43. **`campaign_tag_entity`**: Attach tag to any entity (`{ entityType, entityId, tag }`). Normalizes to slug. Idempotent. Write `(false, true, false, true)`.
 44. **`campaign_untag_entity`**: Detach tag from entity (`{ entityType, entityId, tagSlug }`). Idempotent. Write `(false, true, true, true)`.
@@ -79,9 +90,11 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 47. **`campaign_unlink_entities`**: Remove relationship (`{ relationId }`). Idempotent. Write `(false, true, true, true)`.
 
 ### Global Search (1 Tool)
+
 48. **`campaign_search`**: Search across all 8 registers and tag associations (`{ query, entityTypes?, tags?, limit?, offset? }`). Read-only `(true, true, false, true)`.
 
 ### Persistent Cross-Tool Memory (8 Tools, ADR 0007)
+
 49. **`campaign_remember`**: Persist a memory with duplicate-hash and key-conflict detection (`{ title, content, category, key?, importance?, confidence?, pinned?, sourceLabel?, sourceUrl?, expiresAt?, tags?, relationships? }`). Returns `CREATED`, `DUPLICATE`, `ALREADY_CURRENT`, or `KEY_CONFLICT`. Write `(false, false, true, true)`.
 50. **`campaign_update_memory`**: Update an ACTIVE memory with optimistic concurrency (`{ id, expectedVersion, changes }`). Write `(false, true, false, true)`.
 51. **`campaign_supersede_memory`**: Atomically supersede an ACTIVE or ARCHIVED memory with a new record (`{ supersedesId, expectedVersion, copyConnections?, newMemory }`). Write `(false, true, false, true)`.

@@ -52,9 +52,10 @@ function isPrivateIpv4Literal(hostname: string): boolean {
 
 function isPrivateIpv6Literal(hostname: string): boolean {
   // WHATWG URL keeps brackets in `hostname` for IPv6 literals.
-  const address = hostname.startsWith("[") && hostname.endsWith("]")
-    ? hostname.slice(1, -1).toLowerCase()
-    : hostname.toLowerCase();
+  const address =
+    hostname.startsWith("[") && hostname.endsWith("]")
+      ? hostname.slice(1, -1).toLowerCase()
+      : hostname.toLowerCase();
 
   if (address === "::1" || address === "::") {
     return true; // loopback / unspecified

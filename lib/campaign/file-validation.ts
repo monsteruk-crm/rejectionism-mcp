@@ -135,7 +135,16 @@ export const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 export type SvgValidationResult =
   | { ok: true }
-  | { ok: false; reason: "INVALID_UTF8" | "DOCTYPE_DECLARED" | "ENTITY_DECLARED" | "MALFORMED_XML" | "MISSING_SVG_ROOT" | "MISSING_SVG_NAMESPACE" };
+  | {
+      ok: false;
+      reason:
+        | "INVALID_UTF8"
+        | "DOCTYPE_DECLARED"
+        | "ENTITY_DECLARED"
+        | "MALFORMED_XML"
+        | "MISSING_SVG_ROOT"
+        | "MISSING_SVG_NAMESPACE";
+    };
 
 /**
  * Validates an SVG document: well-formed UTF-8 XML, no DOCTYPE or ENTITY

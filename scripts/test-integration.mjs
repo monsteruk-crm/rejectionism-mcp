@@ -11,7 +11,9 @@ try {
     operationalDatabaseUrl,
   });
 } catch (err) {
-  console.error(`Integration test target check failed: ${err instanceof Error ? err.message : String(err)}`);
+  console.error(
+    `Integration test target check failed: ${err instanceof Error ? err.message : String(err)}`,
+  );
   process.exit(1);
 }
 

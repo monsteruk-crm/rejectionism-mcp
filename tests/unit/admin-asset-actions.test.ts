@@ -466,7 +466,12 @@ describe("Asset vector-master action", () => {
   it("sends null to clear the designation", async () => {
     (setAssetVectorMaster as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: true,
-      data: { assetId: "asset1", assetVersion: 6, assetRevisionId: "rev1", vectorMasterRepresentationId: null },
+      data: {
+        assetId: "asset1",
+        assetVersion: 6,
+        assetRevisionId: "rev1",
+        vectorMasterRepresentationId: null,
+      },
     });
 
     const fd = new FormData();
@@ -490,7 +495,10 @@ describe("Asset vector-master action", () => {
   it("reports a version conflict without dropping the form identity", async () => {
     (setAssetVectorMaster as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
-      error: { code: "VERSION_CONFLICT", message: "Version conflict: the asset changed since it was read." },
+      error: {
+        code: "VERSION_CONFLICT",
+        message: "Version conflict: the asset changed since it was read.",
+      },
     });
 
     const fd = new FormData();

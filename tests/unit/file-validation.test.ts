@@ -73,17 +73,29 @@ describe("allowed MIME mapping", () => {
 describe("byte-level format detection", () => {
   it("detects PNG, JPEG, GIF, WebP, PDF, and ZIP from leading bytes", async () => {
     expect(await detectMimeTypeFromBytes(pngWithDimensions(1, 1))).toBe("image/png");
-    expect(await detectMimeTypeFromBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]))).toBe("image/jpeg");
+    expect(
+      await detectMimeTypeFromBytes(
+        new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00]),
+      ),
+    ).toBe("image/jpeg");
     expect(await detectMimeTypeFromBytes(new TextEncoder().encode("GIF89a"))).toBe("image/gif");
     expect(
-      await detectMimeTypeFromBytes(new TextEncoder().encode("RIFF\x00\x00\x00\x00WEBPVP8 \x00\x00\x00\x00")),
+      await detectMimeTypeFromBytes(
+        new TextEncoder().encode("RIFF\x00\x00\x00\x00WEBPVP8 \x00\x00\x00\x00"),
+      ),
     ).toBe("image/webp");
-    expect(await detectMimeTypeFromBytes(new TextEncoder().encode("%PDF-1.4\n"))).toBe("application/pdf");
-    expect(await detectMimeTypeFromBytes(new TextEncoder().encode("PK\x03\x04"))).toBe("application/zip");
+    expect(await detectMimeTypeFromBytes(new TextEncoder().encode("%PDF-1.4\n"))).toBe(
+      "application/pdf",
+    );
+    expect(await detectMimeTypeFromBytes(new TextEncoder().encode("PK\x03\x04"))).toBe(
+      "application/zip",
+    );
   });
 
   it("returns null for unrecognized or script content", async () => {
-    expect(await detectMimeTypeFromBytes(new TextEncoder().encode("<html><body></body></html>"))).toBeNull();
+    expect(
+      await detectMimeTypeFromBytes(new TextEncoder().encode("<html><body></body></html>")),
+    ).toBeNull();
     expect(await detectMimeTypeFromBytes(new TextEncoder().encode("plain text"))).toBeNull();
     expect(await detectMimeTypeFromBytes(new Uint8Array(0))).toBeNull();
   });
@@ -93,7 +105,9 @@ describe("SVG document validation", () => {
   const encoder = new TextEncoder();
 
   it("accepts a well-formed SVG with the SVG namespace", () => {
-    const svg = encoder.encode('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>');
+    const svg = encoder.encode(
+      '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>',
+    );
     expect(validateSvgDocument(svg)).toEqual({ ok: true });
   });
 

@@ -54,7 +54,9 @@ export async function tagEntityAction(
   return {
     ok: true,
     data: res.data,
-    message: res.data.changed ? `Tag #${res.data.tag.slug} attached.` : `Tag #${res.data.tag.slug} already attached.`,
+    message: res.data.changed
+      ? `Tag #${res.data.tag.slug} attached.`
+      : `Tag #${res.data.tag.slug} already attached.`,
   };
 }
 
@@ -137,7 +139,9 @@ export async function linkEntitiesAction(
   return {
     ok: true,
     data: res.data,
-    message: res.data.changed ? "Relationship linked successfully." : "Relationship already linked.",
+    message: res.data.changed
+      ? "Relationship linked successfully."
+      : "Relationship already linked.",
   };
 }
 

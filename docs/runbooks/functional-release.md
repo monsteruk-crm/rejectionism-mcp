@@ -102,11 +102,11 @@ Confirm:
 - Upload valid supported image, audio, video, document, and generic-file samples.
 - Reject an unsupported type, oversized file, renamed file, malformed file, and duplicate checksum.
 - Test every registration route:
-    - new asset
-    - new revision
-    - new representation
-    - set primary representation
-    - attach to an existing asset
+  - new asset
+  - new revision
+  - new representation
+  - set primary representation
+  - attach to an existing asset
 - Confirm asset metadata, rights fields, visibility, asset family, version lineage, and activity are accurate.
 - Confirm internal uploads do not pollute contributor upload-link management.
 
@@ -135,20 +135,20 @@ Run against `/api/mcp` using a disposable test database. Repeat endpoint-parity 
 
 First verify the exact tool inventory and common metadata. Then test each family:
 
-| Family | Functional checks |
-|---|---|
-| Bootstrap | echo and database health |
-| Status/activity | normal, empty, filtered, invalid input |
-| Work items | list, get, create, update, status change, conflict |
-| Canon | get, create, update, expected-version conflict |
-| Decisions | list, get, record, optional canon update |
-| Assets | list, get, create, update, revisions, representations, primary selection |
-| Upload links | create, list, get, revoke, regenerate |
-| Websites | list, get, create, update |
-| Content | list, get, create, update |
-| Contacts | list, get, create, update |
-| Tags/relations | create/list tags and create/list valid relations |
-| Search | every entity type, escaped text, empty result, pagination |
+| Family          | Functional checks                                                        |
+| --------------- | ------------------------------------------------------------------------ |
+| Bootstrap       | echo and database health                                                 |
+| Status/activity | normal, empty, filtered, invalid input                                   |
+| Work items      | list, get, create, update, status change, conflict                       |
+| Canon           | get, create, update, expected-version conflict                           |
+| Decisions       | list, get, record, optional canon update                                 |
+| Assets          | list, get, create, update, revisions, representations, primary selection |
+| Upload links    | create, list, get, revoke, regenerate                                    |
+| Websites        | list, get, create, update                                                |
+| Content         | list, get, create, update                                                |
+| Contacts        | list, get, create, update                                                |
+| Tags/relations  | create/list tags and create/list valid relations                         |
+| Search          | every entity type, escaped text, empty result, pagination                |
 
 For every mutation, confirm:
 

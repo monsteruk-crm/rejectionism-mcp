@@ -1,12 +1,6 @@
 "use client";
 
-export function FieldError({
-  id,
-  errors,
-}: {
-  id?: string;
-  errors?: string[] | string | null;
-}) {
+export function FieldError({ id, errors }: { id?: string; errors?: string[] | string | null }) {
   if (!errors) return null;
 
   const errorList = Array.isArray(errors) ? errors : [errors];

@@ -21,10 +21,7 @@ const LOCK_TIMEOUT_MS = 100;
 const TRANSACTION_MAX_WAIT_MS = 500;
 const TRANSACTION_TIMEOUT_MS = 1500;
 
-export async function trackMemoryAccess(
-  memoryIds: string[],
-  requestNow: Date,
-): Promise<void> {
+export async function trackMemoryAccess(memoryIds: string[], requestNow: Date): Promise<void> {
   if (memoryIds.length === 0) return;
 
   try {
@@ -36,7 +33,9 @@ export async function trackMemoryAccess(
         // inside this transaction and revert on commit/rollback.
         await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${LOCK_TIMEOUT_MS}ms'`);
         await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = '${STATEMENT_TIMEOUT_MS}ms'`);
-        const idList = Prisma.join(memoryIds.map((id) => Prisma.raw(`'${id.replace(/'/g, "''")}'::text`)));
+        const idList = Prisma.join(
+          memoryIds.map((id) => Prisma.raw(`'${id.replace(/'/g, "''")}'::text`)),
+        );
         await tx.$executeRawUnsafe(
           `UPDATE "CampaignMemory"
              SET "accessCount" = LEAST(${PG_INT_MAX}::bigint, "accessCount" + 1)::integer,

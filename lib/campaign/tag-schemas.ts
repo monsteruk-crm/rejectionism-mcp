@@ -62,7 +62,10 @@ export const TagSlugSchema = z
   .trim()
   .min(1, "Must not be empty.")
   .max(80, "Must not exceed 80 characters.")
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Must be a lowercase ASCII slug of a-z, 0-9, and single hyphens.");
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    "Must be a lowercase ASCII slug of a-z, 0-9, and single hyphens.",
+  );
 
 export const TagDisplayNameSchema = z
   .string()

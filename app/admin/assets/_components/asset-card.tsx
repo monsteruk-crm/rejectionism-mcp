@@ -12,10 +12,7 @@ function formatBytes(bytes: number | null): string {
 function isRasterMime(mime: string | null): boolean {
   if (!mime) return false;
   return (
-    mime === "image/png" ||
-    mime === "image/jpeg" ||
-    mime === "image/gif" ||
-    mime === "image/webp"
+    mime === "image/png" || mime === "image/jpeg" || mime === "image/gif" || mime === "image/webp"
   );
 }
 
@@ -70,9 +67,7 @@ export function AssetCard({ asset }: { asset: AssetListDto }) {
               <span
                 key={st}
                 className={`border px-1.5 py-0.5 font-heading text-[9px] font-bold uppercase tracking-wider ${
-                  st === "BLOB"
-                    ? "border-ink bg-ink text-cream"
-                    : "border-ink bg-cream text-ink"
+                  st === "BLOB" ? "border-ink bg-ink text-cream" : "border-ink bg-cream text-ink"
                 }`}
               >
                 {st === "BLOB" ? "Blob" : "External"}
@@ -100,7 +95,8 @@ export function AssetCard({ asset }: { asset: AssetListDto }) {
           <p className="text-ink/80">
             <span className="font-bold">Revision:</span>{" "}
             <span className="font-mono">
-              v{asset.latestRevisionNumber ?? 1} ({asset.revisionCount} rev{asset.revisionCount !== 1 ? "s" : ""})
+              v{asset.latestRevisionNumber ?? 1} ({asset.revisionCount} rev
+              {asset.revisionCount !== 1 ? "s" : ""})
             </span>
           </p>
 

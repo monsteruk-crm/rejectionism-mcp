@@ -8,9 +8,7 @@ import { UploadLinkControls } from "../_components/upload-link-controls";
 
 export const dynamic = "force-dynamic";
 
-export default async function UploadLinkDetailPage(props: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function UploadLinkDetailPage(props: { params: Promise<{ id: string }> }) {
   await requireAdminPage();
   const params = await props.params;
   const result = await getUploadRequest({ id: params.id });
@@ -28,14 +26,16 @@ export default async function UploadLinkDetailPage(props: {
     limit: 20,
   });
   const activities = activityRes.ok
-    ? (activityRes.data.items as Array<{
-        id: string;
-        entityId: string;
-        action: string;
-        summary: string;
-        createdAt: Date;
-        metadata: any;
-      }>).filter((a) => a.entityId === request.id)
+    ? (
+        activityRes.data.items as Array<{
+          id: string;
+          entityId: string;
+          action: string;
+          summary: string;
+          createdAt: Date;
+          metadata: any;
+        }>
+      ).filter((a) => a.entityId === request.id)
     : [];
 
   return (
@@ -63,9 +63,7 @@ export default async function UploadLinkDetailPage(props: {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b border-ink/20 pb-4">
           <div className="flex items-center gap-3">
             <StatusBadge status={request.effectiveStatus} />
-            <span className="font-mono text-xs text-ink/70">
-              Persisted: {request.status}
-            </span>
+            <span className="font-mono text-xs text-ink/70">Persisted: {request.status}</span>
           </div>
           <span className="font-mono text-xs text-ink/70">
             Created: {new Date(request.createdAt).toLocaleString()}
@@ -95,7 +93,9 @@ export default async function UploadLinkDetailPage(props: {
               {request.submittedAt && (
                 <p>
                   <span className="font-bold">Submitted At:</span>{" "}
-                  <span className="font-mono">{new Date(request.submittedAt).toLocaleString()}</span>
+                  <span className="font-mono">
+                    {new Date(request.submittedAt).toLocaleString()}
+                  </span>
                 </p>
               )}
               {request.submissionKey && (
@@ -107,7 +107,9 @@ export default async function UploadLinkDetailPage(props: {
               {request.revokedAt && (
                 <p>
                   <span className="font-bold">Revoked At:</span>{" "}
-                  <span className="font-mono text-blood-red">{new Date(request.revokedAt).toLocaleString()}</span>
+                  <span className="font-mono text-blood-red">
+                    {new Date(request.revokedAt).toLocaleString()}
+                  </span>
                 </p>
               )}
             </div>

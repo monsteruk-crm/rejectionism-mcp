@@ -32,15 +32,15 @@ deleting a chat in ChatGPT or Codex does not delete CampaignOS Memory.**
 
 ## How distinct concepts relate
 
-| Type | Purpose | Source of truth | Where it lives |
-| --- | --- | --- | --- |
-| `Canon` | official, mutable-by-design truth | yes | CampaignOS PostgreSQL |
-| `Decision` | why an authoritative choice was made | yes | CampaignOS PostgreSQL |
-| `WorkItem` | something that must be done | yes | CampaignOS PostgreSQL |
-| `Asset` | visual media + revisions + representations | yes | CampaignOS PostgreSQL |
-| `Activity` | audit of mutations inside CampaignOS | yes | CampaignOS PostgreSQL |
-| `CampaignMemory` | durable cross-session operational context | yes | CampaignOS PostgreSQL |
-| Client chat history | the conversation the user is having with one client | no | per-client storage |
+| Type                | Purpose                                             | Source of truth | Where it lives        |
+| ------------------- | --------------------------------------------------- | --------------- | --------------------- |
+| `Canon`             | official, mutable-by-design truth                   | yes             | CampaignOS PostgreSQL |
+| `Decision`          | why an authoritative choice was made                | yes             | CampaignOS PostgreSQL |
+| `WorkItem`          | something that must be done                         | yes             | CampaignOS PostgreSQL |
+| `Asset`             | visual media + revisions + representations          | yes             | CampaignOS PostgreSQL |
+| `Activity`          | audit of mutations inside CampaignOS                | yes             | CampaignOS PostgreSQL |
+| `CampaignMemory`    | durable cross-session operational context           | yes             | CampaignOS PostgreSQL |
+| Client chat history | the conversation the user is having with one client | no              | per-client storage    |
 
 When information needs to become durable across clients, the right move
 is almost always CampaignMemory. The MCP server's instructions tell the

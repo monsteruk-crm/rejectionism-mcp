@@ -110,9 +110,14 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1]?.endsWith("cleanup-upload-files.ts") || process.argv[1]?.endsWith("cleanup-upload-files.js")) {
+if (
+  process.argv[1]?.endsWith("cleanup-upload-files.ts") ||
+  process.argv[1]?.endsWith("cleanup-upload-files.js")
+) {
   main().catch((error: unknown) => {
-    process.stderr.write(`cleanup failed: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(
+      `cleanup failed: ${error instanceof Error ? error.message : String(error)}\n`,
+    );
     process.exit(1);
   });
 }

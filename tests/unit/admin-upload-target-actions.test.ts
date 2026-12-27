@@ -93,7 +93,10 @@ describe("internal upload session target forwarding", () => {
   it("surfaces a wrong-parent rejection from the service unchanged", async () => {
     (createAdminUploadSession as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
       ok: false,
-      error: { code: "VALIDATION_ERROR", message: "The revision does not belong to the target asset." },
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "The revision does not belong to the target asset.",
+      },
     });
 
     const fd = new FormData();

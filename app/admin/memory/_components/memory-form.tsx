@@ -1,10 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import {
-  createMemoryAction,
-  updateMemoryAction,
-} from "../actions";
+import { createMemoryAction, updateMemoryAction } from "../actions";
 import type { MemoryDto, MemoryCategory } from "@/lib/campaign/memory-schemas";
 
 export interface MemoryFormProps {
@@ -24,9 +21,7 @@ export function MemoryForm({ mode, categoryOptions, initialMemory, outcome }: Me
   const initialPinned = initialMemory?.pinned ?? false;
   const initialSourceLabel = initialMemory?.sourceLabel ?? "";
   const initialSourceUrl = initialMemory?.sourceUrl ?? "";
-  const initialExpiresAt = initialMemory?.expiresAt
-    ? initialMemory.expiresAt.slice(0, 16)
-    : "";
+  const initialExpiresAt = initialMemory?.expiresAt ? initialMemory.expiresAt.slice(0, 16) : "";
 
   const [title, setTitle] = useState(initialTitle);
   const [content, setContent] = useState(initialContent);
@@ -83,7 +78,9 @@ export function MemoryForm({ mode, categoryOptions, initialMemory, outcome }: Me
       }}
       className="grid gap-3 text-sm"
     >
-      {outcome ? <p className="text-xs text-emerald-700">Saved. Reload to see latest state.</p> : null}
+      {outcome ? (
+        <p className="text-xs text-emerald-700">Saved. Reload to see latest state.</p>
+      ) : null}
       {error ? <p className="rounded bg-red-50 p-2 text-xs text-red-700">{error}</p> : null}
 
       <Field label="Title" required>
@@ -113,7 +110,9 @@ export function MemoryForm({ mode, categoryOptions, initialMemory, outcome }: Me
           className="w-full rounded border border-slate-300 px-2 py-1"
         >
           {categoryOptions.map((c) => (
-            <option key={c} value={c}>{c}</option>
+            <option key={c} value={c}>
+              {c}
+            </option>
           ))}
         </select>
       </Field>
@@ -153,11 +152,7 @@ export function MemoryForm({ mode, categoryOptions, initialMemory, outcome }: Me
       </div>
 
       <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={pinned}
-          onChange={(e) => setPinned(e.target.checked)}
-        />
+        <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
         Pin this memory (always considered in recall)
       </label>
 
@@ -213,11 +208,20 @@ export function MemoryForm({ mode, categoryOptions, initialMemory, outcome }: Me
   );
 }
 
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function Field({
+  label,
+  required,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <label className="block">
       <span className="block text-xs uppercase text-slate-500">
-        {label}{required ? " *" : ""}
+        {label}
+        {required ? " *" : ""}
       </span>
       {children}
     </label>

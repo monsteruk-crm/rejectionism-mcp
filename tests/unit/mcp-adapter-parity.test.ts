@@ -326,7 +326,13 @@ describe("Adapter failure paths", () => {
 
     const result = await updateWebsiteAction(
       null,
-      formData({ id: "web-1", expectedVersion: "1", name: "Renamed", purpose: "x", status: "LIVE" }),
+      formData({
+        id: "web-1",
+        expectedVersion: "1",
+        name: "Renamed",
+        purpose: "x",
+        status: "LIVE",
+      }),
     );
 
     expect(result).toMatchObject({ ok: false, code: "VERSION_CONFLICT" });

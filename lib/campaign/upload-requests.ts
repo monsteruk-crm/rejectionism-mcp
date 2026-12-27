@@ -95,9 +95,7 @@ type UploadRequestRow = Prisma.UploadRequestGetPayload<object>;
 
 function mapRequestToDto(row: UploadRequestRow): UploadRequestDto {
   const receipt = row.submissionReceipt as
-    | { submissionKey?: string; submittedAt?: string; itemCount?: number }
-    | null
-    | undefined;
+    { submissionKey?: string; submittedAt?: string; itemCount?: number } | null | undefined;
 
   return {
     id: row.id,
@@ -159,10 +157,7 @@ export async function lockUploadRequestByHash(
 }
 
 /** Row-lock helper by primary key (revoke/regenerate/reservation paths). */
-export async function lockUploadRequestById(
-  tx: Tx,
-  id: string,
-): Promise<UploadRequestRow | null> {
+export async function lockUploadRequestById(tx: Tx, id: string): Promise<UploadRequestRow | null> {
   const locked = await tx.$queryRaw<Array<{ id: string }>>`
     SELECT "id" FROM "UploadRequest" WHERE "id" = ${id} FOR UPDATE
   `;
@@ -193,7 +188,11 @@ export async function resolveUploadTargetTx(
   if (targetRevisionId !== null) {
     const revision = await tx.assetRevision.findUnique({
       where: { id: targetRevisionId },
-      select: { id: true, assetId: true, asset: { select: { id: true, status: true, version: true } } },
+      select: {
+        id: true,
+        assetId: true,
+        asset: { select: { id: true, status: true, version: true } },
+      },
     });
     if (!revision) {
       throw new Error("TARGET_NOT_FOUND");
@@ -315,7 +314,9 @@ export async function createUploadRequest(
 
 export async function listUploadRequests(
   rawQuery: unknown = {},
-): Promise<ServiceResult<{ items: UploadRequestDto[]; total: number; limit: number; offset: number }>> {
+): Promise<
+  ServiceResult<{ items: UploadRequestDto[]; total: number; limit: number; offset: number }>
+> {
   const parsed = ListUploadRequestsQuerySchema.safeParse(rawQuery);
   if (!parsed.success) {
     return handleServiceError(parsed.error);
@@ -363,9 +364,7 @@ export async function listUploadRequests(
   }
 }
 
-export async function getPublicUploadRequest(
-  rawToken: string,
-): Promise<
+export async function getPublicUploadRequest(rawToken: string): Promise<
   ServiceResult<{
     title: string;
     instructions: string;
@@ -406,10 +405,7 @@ export async function getPublicUploadRequest(
       return fail("NOT_FOUND", "Upload link not found.");
     }
 
-    const effectiveStatus = getEffectiveUploadRequestStatus(
-      request.status,
-      request.expiresAt,
-    );
+    const effectiveStatus = getEffectiveUploadRequestStatus(request.status, request.expiresAt);
 
     let targetingMode: "NEW_ASSETS" | "NEW_REVISION" | "APPEND_REPRESENTATIONS" = "NEW_ASSETS";
     if (request.targetRevisionId) {
@@ -419,9 +415,7 @@ export async function getPublicUploadRequest(
     }
 
     const receipt = request.submissionReceipt as
-      | { submissionKey?: string; submittedAt?: string; itemCount?: number }
-      | null
-      | undefined;
+      { submissionKey?: string; submittedAt?: string; itemCount?: number } | null | undefined;
 
     return ok({
       title: request.title,
@@ -648,7 +642,10 @@ export function mapUploadRequestError(error: unknown, requestId?: string): Servi
   const message = error instanceof Error ? error.message : "";
 
   if (message === "NOT_FOUND" || message === "TARGET_NOT_FOUND") {
-    return fail("NOT_FOUND", `Upload target not found.${requestId ? ` Request: ${requestId}.` : ""}`);
+    return fail(
+      "NOT_FOUND",
+      `Upload target not found.${requestId ? ` Request: ${requestId}.` : ""}`,
+    );
   }
   if (message === "TARGET_MISMATCH") {
     return fail(

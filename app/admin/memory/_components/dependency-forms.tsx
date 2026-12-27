@@ -1,10 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import {
-  supersedeMemoryAction,
-  archiveMemoryAction,
-} from "../actions";
+import { supersedeMemoryAction, archiveMemoryAction } from "../actions";
 import type { MemoryDto } from "@/lib/campaign/memory-schemas";
 
 export function DependencyForms({
@@ -19,14 +16,18 @@ export function DependencyForms({
       {memory.status === "ACTIVE" || memory.status === "ARCHIVED" ? (
         <SupersedeForm memory={memory} categoryOptions={categoryOptions} />
       ) : null}
-      {memory.status === "ACTIVE" ? (
-        <ArchiveForm memory={memory} />
-      ) : null}
+      {memory.status === "ACTIVE" ? <ArchiveForm memory={memory} /> : null}
     </section>
   );
 }
 
-function SupersedeForm({ memory, categoryOptions }: { memory: MemoryDto; categoryOptions: string[] }) {
+function SupersedeForm({
+  memory,
+  categoryOptions,
+}: {
+  memory: MemoryDto;
+  categoryOptions: string[];
+}) {
   const [title, setTitle] = useState(memory.title);
   const [content, setContent] = useState(memory.content);
   const [category, setCategory] = useState<string>(memory.category);
@@ -69,20 +70,40 @@ function SupersedeForm({ memory, categoryOptions }: { memory: MemoryDto; categor
       <div className="grid gap-3">
         <label className="block">
           <span className="block text-xs uppercase text-slate-500">Title (new)</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded border border-slate-300 px-2 py-1" />
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full rounded border border-slate-300 px-2 py-1"
+          />
         </label>
         <label className="block">
           <span className="block text-xs uppercase text-slate-500">Content (new)</span>
-          <textarea value={content} onChange={(e) => setContent(e.target.value)} className="h-32 w-full rounded border border-slate-300 px-2 py-1" />
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            className="h-32 w-full rounded border border-slate-300 px-2 py-1"
+          />
         </label>
         <label className="block">
           <span className="block text-xs uppercase text-slate-500">Category</span>
-          <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full rounded border border-slate-300 px-2 py-1">
-            {categoryOptions.map((c) => <option key={c} value={c}>{c}</option>)}
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full rounded border border-slate-300 px-2 py-1"
+          >
+            {categoryOptions.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
           </select>
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={copyConnections} onChange={(e) => setCopyConnections(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={copyConnections}
+            onChange={(e) => setCopyConnections(e.target.checked)}
+          />
           Copy existing tags and relationships to the successor
         </label>
         <button
@@ -123,14 +144,17 @@ function ArchiveForm({ memory }: { memory: MemoryDto }) {
         });
       }}
     >
-      <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-amber-800">Archive Memory</h2>
+      <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-amber-800">
+        Archive Memory
+      </h2>
       <p className="mb-3 text-xs text-amber-800">
-        Marks this memory ARCHIVED. The record is retained for history and remains visible in Admin and search; it is excluded from normal recall.
+        Marks this memory ARCHIVED. The record is retained for history and remains visible in Admin
+        and search; it is excluded from normal recall.
       </p>
       {error ? <p className="mb-2 rounded bg-red-50 p-2 text-xs text-red-700">{error}</p> : null}
       <label className="mb-3 flex items-center gap-2 text-xs">
-        <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
-        I understand this changes the lifecycle of the record
+        <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />I
+        understand this changes the lifecycle of the record
       </label>
       <button
         type="submit"

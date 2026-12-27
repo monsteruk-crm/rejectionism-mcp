@@ -121,7 +121,12 @@ describe("Generic tags", () => {
       }),
     );
     expectOk(
-      await createContentItem({ id: ids.content, title: runId, format: "test", channel: "integration" }),
+      await createContentItem({
+        id: ids.content,
+        title: runId,
+        format: "test",
+        channel: "integration",
+      }),
     );
     expectOk(await createContact({ id: ids.contact, name: runId }));
 
@@ -136,9 +141,7 @@ describe("Generic tags", () => {
     ];
 
     for (const target of targets) {
-      const result = expectOk(
-        await tagEntity({ ...target, tag: `${runId} ${target.entityType}` }),
-      );
+      const result = expectOk(await tagEntity({ ...target, tag: `${runId} ${target.entityType}` }));
       expect(result.changed).toBe(true);
       // The normalizer replaces underscores with hyphens (WORK_ITEM -> work-item).
       expect(result.tag.slug).toBe(
@@ -161,11 +164,13 @@ describe("Generic tags", () => {
     const activityBefore = await getPrisma().activity.count({ where: { entityId: ids.asset } });
 
     // Exact repeat: no additional membership, no Activity.
-    const repeat = expectOk(await tagEntity({ entityType: "ASSET", entityId: ids.asset, tag: `${runId} ASSET` }));
+    const repeat = expectOk(
+      await tagEntity({ entityType: "ASSET", entityId: ids.asset, tag: `${runId} ASSET` }),
+    );
     expect(repeat.changed).toBe(false);
-    expect(
-      await getPrisma().activity.count({ where: { entityId: ids.asset } }),
-    ).toBe(activityBefore);
+    expect(await getPrisma().activity.count({ where: { entityId: ids.asset } })).toBe(
+      activityBefore,
+    );
 
     // Spelling/case variants sharing a slug reuse the original tag and name.
     const collision = expectOk(
@@ -217,9 +222,7 @@ describe("Generic tags", () => {
     });
     expect(missingLink).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
 
-    expect(
-      await getPrisma().activity.count({ where: { entityId: missingId } }),
-    ).toBe(0);
+    expect(await getPrisma().activity.count({ where: { entityId: missingId } })).toBe(0);
 
     // A deleted entity rejects untagging as NOT_FOUND.
     expectOk(await createWorkItem({ id: ids.doomed, title: `${runId} doomed` }));
@@ -279,9 +282,9 @@ describe("Generic tags", () => {
       await untagEntity({ entityType: "WORK_ITEM", entityId: ids.workItem, tagSlug: "detach-me" }),
     );
     expect(repeat.changed).toBe(false);
-    expect(
-      await getPrisma().activity.count({ where: { entityId: ids.workItem } }),
-    ).toBe(activityAfterDetach);
+    expect(await getPrisma().activity.count({ where: { entityId: ids.workItem } })).toBe(
+      activityAfterDetach,
+    );
 
     // The tag definition survives; only the association was removed.
     const listed = expectOk(await listTags({ search: "detach-me" }));
@@ -321,9 +324,9 @@ describe("Directed relationships", () => {
     );
     expect(identical.changed).toBe(false);
     expect(identical.relation.id).toBe(linked.relation.id);
-    expect(
-      await getPrisma().activity.count({ where: { entityId: ids.content } }),
-    ).toBe(activityBeforeContent);
+    expect(await getPrisma().activity.count({ where: { entityId: ids.content } })).toBe(
+      activityBeforeContent,
+    );
 
     // Same edge with different notes is a conflict, never a silent overwrite.
     const noteConflict = await linkEntities({
@@ -333,9 +336,9 @@ describe("Directed relationships", () => {
       notes: "different notes",
     });
     expect(noteConflict).toMatchObject({ ok: false, error: { code: "ALREADY_EXISTS" } });
-    expect(
-      await getPrisma().activity.count({ where: { entityId: ids.content } }),
-    ).toBe(activityBeforeContent);
+    expect(await getPrisma().activity.count({ where: { entityId: ids.content } })).toBe(
+      activityBeforeContent,
+    );
 
     // Self-link and USES_ASSET target rules.
     const selfLink = await linkEntities({
@@ -436,9 +439,7 @@ describe("Directed relationships", () => {
     const repeat = expectOk(await unlinkEntities({ relationId: extra.relation.id }));
     expect(repeat.changed).toBe(false);
 
-    const missing = expectOk(
-      await unlinkEntities({ relationId: `${runId}-no-such-relation` }),
-    );
+    const missing = expectOk(await unlinkEntities({ relationId: `${runId}-no-such-relation` }));
     expect(missing.changed).toBe(false);
   });
 });
@@ -451,10 +452,7 @@ describe("Asset tag projections and predicates", () => {
     rememberTag(secondSlug.tag);
 
     const detail = expectOk(await getAssetById(ids.asset));
-    expect(detail.tags.map((tag) => tag.slug)).toEqual([
-      `${runId}-asset`,
-      `${runId}-second`,
-    ]);
+    expect(detail.tags.map((tag) => tag.slug)).toEqual([`${runId}-asset`, `${runId}-second`]);
     expect(detail.relationships.map((relation) => relation.relationType)).toContain("USES_ASSET");
 
     expectOk(await createAsset({ id: ids.assetB, name: `${runId} b`, kind: "test" }));

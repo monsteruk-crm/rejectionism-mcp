@@ -155,11 +155,7 @@ function dimensionTier(
   return adequate ? DIMENSION_TIER.ADEQUATE : DIMENSION_TIER.UNDERSIZED;
 }
 
-function compareRanked(
-  a: RankedCandidate,
-  b: RankedCandidate,
-  request: SelectionRequest,
-): number {
+function compareRanked(a: RankedCandidate, b: RankedCandidate, request: SelectionRequest): number {
   // 1. Exact normalized purpose first.
   if (a.purposeMatch !== b.purposeMatch) {
     return a.purposeMatch ? -1 : 1;
@@ -209,7 +205,11 @@ export function selectRepresentation(
   const requestedPurpose = normalizePurpose(request.purpose);
   const unmetPreferences: string[] = [];
 
-  if (typeof request.format === "string" && request.format.trim().length > 0 && requestedFormat === null) {
+  if (
+    typeof request.format === "string" &&
+    request.format.trim().length > 0 &&
+    requestedFormat === null
+  ) {
     unmetPreferences.push(`format '${request.format.trim()}' is not a recognized format`);
   }
 
@@ -260,7 +260,10 @@ export function selectRepresentation(
     if (winner.tier === DIMENSION_TIER.UNKNOWN) {
       unmetPreferences.push("stored pixel dimensions are unknown for the match");
     } else if (winner.tier === DIMENSION_TIER.UNDERSIZED) {
-      const requested = [wantsWidth ? `${request.width}px wide` : null, wantsHeight ? `${request.height}px high` : null]
+      const requested = [
+        wantsWidth ? `${request.width}px wide` : null,
+        wantsHeight ? `${request.height}px high` : null,
+      ]
         .filter(Boolean)
         .join(" by ");
       unmetPreferences.push(`no raster at least ${requested}; the largest smaller one was chosen`);
@@ -281,7 +284,11 @@ export function selectRepresentation(
     reasonParts.push("largest available raster below the requested size");
   }
   if (reasonParts.length === 0) {
-    reasonParts.push(winner.candidate.isPrimary ? "primary representation of the revision" : "stable fallback order");
+    reasonParts.push(
+      winner.candidate.isPrimary
+        ? "primary representation of the revision"
+        : "stable fallback order",
+    );
   }
 
   return {

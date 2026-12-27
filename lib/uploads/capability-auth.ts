@@ -53,7 +53,10 @@ export function errorJsonResponse(
   status: number,
   fieldErrors?: Record<string, string[]>,
 ): NextResponse {
-  const body: { ok: false; error: { code: string; message: string; fieldErrors?: Record<string, string[]> } } = {
+  const body: {
+    ok: false;
+    error: { code: string; message: string; fieldErrors?: Record<string, string[]> };
+  } = {
     ok: false,
     error: {
       code,
@@ -95,7 +98,11 @@ export function extractUploadCapability(req: NextRequest): CapabilityAuthOutcome
   if (!authHeader || !authHeader.startsWith("Upload ")) {
     return {
       ok: false,
-      response: errorJsonResponse("INVALID_CAPABILITY", "Missing or malformed upload capability token.", 401),
+      response: errorJsonResponse(
+        "INVALID_CAPABILITY",
+        "Missing or malformed upload capability token.",
+        401,
+      ),
     };
   }
 
@@ -103,7 +110,11 @@ export function extractUploadCapability(req: NextRequest): CapabilityAuthOutcome
   if (!isRawUploadToken(token)) {
     return {
       ok: false,
-      response: errorJsonResponse("INVALID_CAPABILITY", "Invalid upload capability token syntax.", 401),
+      response: errorJsonResponse(
+        "INVALID_CAPABILITY",
+        "Invalid upload capability token syntax.",
+        401,
+      ),
     };
   }
 
@@ -124,7 +135,11 @@ export async function parseBoundedJsonBody<T>(
   if (!contentType.toLowerCase().includes("application/json")) {
     return {
       ok: false,
-      response: errorJsonResponse("UNSUPPORTED_MEDIA_TYPE", "Content-Type must be application/json.", 415),
+      response: errorJsonResponse(
+        "UNSUPPORTED_MEDIA_TYPE",
+        "Content-Type must be application/json.",
+        415,
+      ),
     };
   }
 
@@ -149,7 +164,11 @@ export async function parseBoundedJsonBody<T>(
           await reader.cancel().catch(() => undefined);
           return {
             ok: false,
-            response: errorJsonResponse("PAYLOAD_TOO_LARGE", `Request body exceeds maximum allowed size of ${maxBytes} bytes.`, 413),
+            response: errorJsonResponse(
+              "PAYLOAD_TOO_LARGE",
+              `Request body exceeds maximum allowed size of ${maxBytes} bytes.`,
+              413,
+            ),
           };
         }
         chunks.push(value);

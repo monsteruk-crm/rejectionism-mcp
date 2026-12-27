@@ -90,9 +90,7 @@ afterAll(async () => {
 describe("Finalization activity rollback", () => {
   test("a UPLOAD_SUBMITTED audit failure rolls back every write and permits an exact retry", async () => {
     // Targeted mode proves the parent Asset is unchanged by the failed attempt.
-    const asset = expectOk(
-      await createAsset({ id: `${runId}-target`, name: runId, kind: "test" }),
-    );
+    const asset = expectOk(await createAsset({ id: `${runId}-target`, name: runId, kind: "test" }));
     assetIds.push(asset.id);
     expect(asset.version).toBe(1);
     const revisionBefore = await getPrisma().assetRevision.findFirstOrThrow({

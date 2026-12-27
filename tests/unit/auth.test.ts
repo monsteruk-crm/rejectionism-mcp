@@ -179,14 +179,18 @@ describe("session tokens", () => {
     const now = 1_700_000_000;
 
     // Wrong exp arithmetic.
-    const wrongExpiry = sign(
-      JSON.stringify({ v: 1, iat: now, exp: now + 60, nonce: "aaaa" }),
-    );
+    const wrongExpiry = sign(JSON.stringify({ v: 1, iat: now, exp: now + 60, nonce: "aaaa" }));
     expect(verifySessionToken(wrongExpiry, now).reason).toBe("bad_payload");
 
     // Extra property.
     const extraKeys = sign(
-      JSON.stringify({ v: 1, iat: now, exp: now + SESSION_TTL_SECONDS, nonce: "aaaa", admin: true }),
+      JSON.stringify({
+        v: 1,
+        iat: now,
+        exp: now + SESSION_TTL_SECONDS,
+        nonce: "aaaa",
+        admin: true,
+      }),
     );
     expect(verifySessionToken(extraKeys, now).reason).toBe("bad_payload");
 

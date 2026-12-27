@@ -32,10 +32,7 @@ function isVectorMime(mime: string | null, format: string | null): boolean {
 function isRasterMime(mime: string | null): boolean {
   if (!mime) return false;
   return (
-    mime === "image/png" ||
-    mime === "image/jpeg" ||
-    mime === "image/gif" ||
-    mime === "image/webp"
+    mime === "image/png" || mime === "image/jpeg" || mime === "image/gif" || mime === "image/webp"
   );
 }
 
@@ -57,21 +54,21 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
   // Pre-migration rows may hold an invalid legacy URL. It stays in the column,
   // is never turned into a link, and is labelled rather than silently trusted.
   const legacyUrlIsInvalid =
-    typeof asset.url === "string" &&
-    asset.url.trim().length > 0 &&
-    !isExternalHttpUrl(asset.url);
+    typeof asset.url === "string" && asset.url.trim().length > 0 && !isExternalHttpUrl(asset.url);
 
   // Load audit activities for this asset
   const activityRes = await listActivity({ entityType: "ASSET", limit: 30 });
   const activities = activityRes.ok
-    ? (activityRes.data.items as Array<{
-        id: string;
-        entityId: string;
-        action: string;
-        summary: string;
-        createdAt: Date;
-        metadata: any;
-      }>).filter((a) => a.entityId === asset.id)
+    ? (
+        activityRes.data.items as Array<{
+          id: string;
+          entityId: string;
+          action: string;
+          summary: string;
+          createdAt: Date;
+          metadata: any;
+        }>
+      ).filter((a) => a.entityId === asset.id)
     : [];
 
   return (
@@ -132,11 +129,7 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
             <span className="font-mono text-xs uppercase text-ink/70">{asset.kind}</span>
           </div>
 
-          <AssetStatusForm
-            id={asset.id}
-            version={asset.version}
-            currentStatus={asset.status}
-          />
+          <AssetStatusForm id={asset.id} version={asset.version} currentStatus={asset.status} />
         </div>
 
         {/* Metadata Editing Box */}
@@ -198,9 +191,7 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                 </div>
               </div>
 
-              {rev.notes && (
-                <p className="mt-2 text-xs italic text-ink/70">{rev.notes}</p>
-              )}
+              {rev.notes && <p className="mt-2 text-xs italic text-ink/70">{rev.notes}</p>}
 
               {/* Representations under this revision */}
               <div className="mt-4 space-y-3">
@@ -232,7 +223,9 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                                 className="h-full w-full object-contain"
                               />
                             ) : rep.storageType === "EXTERNAL_URL" ? (
-                              <span className="font-heading text-xl font-black text-ink/40">🔗</span>
+                              <span className="font-heading text-xl font-black text-ink/40">
+                                🔗
+                              </span>
                             ) : (
                               <span className="font-heading text-xs font-black uppercase text-ink/50">
                                 {rep.format || "BLOB"}
@@ -273,7 +266,10 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                             </div>
 
                             <p className="font-heading text-sm font-bold text-ink">
-                              {rep.label || rep.sourceFilename || rep.externalUrl || "Untitled representation"}
+                              {rep.label ||
+                                rep.sourceFilename ||
+                                rep.externalUrl ||
+                                "Untitled representation"}
                             </p>
 
                             <div className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono text-[11px] text-ink/70 sm:grid-cols-4">
@@ -284,7 +280,8 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                               )}
                               {rep.byteSize !== null && (
                                 <p>
-                                  <span className="font-bold">Size:</span> {formatBytes(rep.byteSize)}
+                                  <span className="font-bold">Size:</span>{" "}
+                                  {formatBytes(rep.byteSize)}
                                 </p>
                               )}
                               {rep.width && rep.height ? (
@@ -318,9 +315,7 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                               )}
                             </div>
 
-                            {rep.notes && (
-                              <p className="mt-1 text-ink/80">{rep.notes}</p>
-                            )}
+                            {rep.notes && <p className="mt-1 text-ink/80">{rep.notes}</p>}
 
                             {/* Actions */}
                             <div className="flex flex-wrap items-center gap-3 pt-2 font-heading text-xs uppercase">

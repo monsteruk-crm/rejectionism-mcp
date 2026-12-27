@@ -28,8 +28,7 @@ export function UploadLinkControls(props: {
     }
   };
 
-  const isTerminal =
-    props.effectiveStatus === "SUBMITTED" || props.effectiveStatus === "REVOKED";
+  const isTerminal = props.effectiveStatus === "SUBMITTED" || props.effectiveStatus === "REVOKED";
 
   return (
     <div className="space-y-4">

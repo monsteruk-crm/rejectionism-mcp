@@ -83,11 +83,7 @@ export function AssetMetadataForm(props: {
   );
 }
 
-export function AssetStatusForm(props: {
-  id: string;
-  version: number;
-  currentStatus: string;
-}) {
+export function AssetStatusForm(props: { id: string; version: number; currentStatus: string }) {
   const [state, formAction, isPending] = useActionState(updateAssetWorkflowStatusAction, null);
 
   return (
@@ -98,7 +94,10 @@ export function AssetStatusForm(props: {
         <input type="hidden" name="expectedVersion" value={props.version} />
 
         <div className="flex-1 min-w-[180px]">
-          <label htmlFor="status_select" className="block font-heading font-bold uppercase text-ink">
+          <label
+            htmlFor="status_select"
+            className="block font-heading font-bold uppercase text-ink"
+          >
             Workflow Status
           </label>
           <select
@@ -127,10 +126,7 @@ export function AssetStatusForm(props: {
   );
 }
 
-export function CreateRevisionForm(props: {
-  assetId: string;
-  version: number;
-}) {
+export function CreateRevisionForm(props: { assetId: string; version: number }) {
   const [isOpen, setIsOpen] = useState(false);
   const [state, formAction, isPending] = useActionState(createAssetRevisionAction, null);
 
@@ -161,7 +157,10 @@ export function CreateRevisionForm(props: {
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor="rev_label" className="block font-heading font-bold uppercase text-ink">
+                <label
+                  htmlFor="rev_label"
+                  className="block font-heading font-bold uppercase text-ink"
+                >
                   Revision Label (Optional)
                 </label>
                 <input
@@ -175,7 +174,10 @@ export function CreateRevisionForm(props: {
               </div>
 
               <div>
-                <label htmlFor="rev_notes" className="block font-heading font-bold uppercase text-ink">
+                <label
+                  htmlFor="rev_notes"
+                  className="block font-heading font-bold uppercase text-ink"
+                >
                   Revision Notes
                 </label>
                 <input
@@ -235,7 +237,10 @@ export function AddRepresentationForm(props: {
             <input type="hidden" name="expectedVersion" value={props.version} />
 
             <div>
-              <label htmlFor="rep_ext_url" className="block font-heading font-bold uppercase text-ink">
+              <label
+                htmlFor="rep_ext_url"
+                className="block font-heading font-bold uppercase text-ink"
+              >
                 External URL (HTTP/HTTPS) *
               </label>
               <input
@@ -251,7 +256,10 @@ export function AddRepresentationForm(props: {
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div>
-                <label htmlFor="rep_label" className="block font-heading text-[10px] font-bold uppercase text-ink">
+                <label
+                  htmlFor="rep_label"
+                  className="block font-heading text-[10px] font-bold uppercase text-ink"
+                >
                   Label
                 </label>
                 <input
@@ -265,7 +273,10 @@ export function AddRepresentationForm(props: {
               </div>
 
               <div>
-                <label htmlFor="rep_variant" className="block font-heading text-[10px] font-bold uppercase text-ink">
+                <label
+                  htmlFor="rep_variant"
+                  className="block font-heading text-[10px] font-bold uppercase text-ink"
+                >
                   Variant
                 </label>
                 <input
@@ -279,7 +290,10 @@ export function AddRepresentationForm(props: {
               </div>
 
               <div>
-                <label htmlFor="rep_format" className="block font-heading text-[10px] font-bold uppercase text-ink">
+                <label
+                  htmlFor="rep_format"
+                  className="block font-heading text-[10px] font-bold uppercase text-ink"
+                >
                   Format
                 </label>
                 <input
@@ -312,10 +326,7 @@ export function SetPrimaryButton(props: {
   representationId: string;
   version: number;
 }) {
-  const [state, formAction, isPending] = useActionState(
-    setPrimaryAssetRepresentationAction,
-    null,
-  );
+  const [state, formAction, isPending] = useActionState(setPrimaryAssetRepresentationAction, null);
 
   return (
     <div>

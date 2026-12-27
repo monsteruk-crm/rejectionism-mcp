@@ -25,7 +25,10 @@ export default async function AssetsListPage(props: {
   const searchFilter = searchParams.search;
   const storageTypeFilter = searchParams.storageType as AssetStorageType | undefined;
   const tagsFilter = searchParams.tags
-    ? searchParams.tags.split(",").map((t) => t.trim()).filter(Boolean)
+    ? searchParams.tags
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean)
     : undefined;
   const offset = searchParams.offset ? Math.max(0, parseInt(searchParams.offset, 10) || 0) : 0;
 
@@ -83,7 +86,9 @@ export default async function AssetsListPage(props: {
         {/* Text Search Form */}
         <form method="GET" className="flex flex-wrap items-center gap-2">
           {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-          {storageTypeFilter && <input type="hidden" name="storageType" value={storageTypeFilter} />}
+          {storageTypeFilter && (
+            <input type="hidden" name="storageType" value={storageTypeFilter} />
+          )}
           {kindFilter && <input type="hidden" name="kind" value={kindFilter} />}
 
           <div className="flex flex-1 items-center gap-2">
@@ -131,7 +136,9 @@ export default async function AssetsListPage(props: {
               if (storageTypeFilter) params.set("storageType", storageTypeFilter);
               if (kindFilter) params.set("kind", kindFilter);
               if (f.value) params.set("status", f.value);
-              const href = params.toString() ? `/admin/assets?${params.toString()}` : "/admin/assets";
+              const href = params.toString()
+                ? `/admin/assets?${params.toString()}`
+                : "/admin/assets";
 
               return (
                 <Link
@@ -162,7 +169,9 @@ export default async function AssetsListPage(props: {
               if (statusFilter) params.set("status", statusFilter);
               if (kindFilter) params.set("kind", kindFilter);
               if (f.value) params.set("storageType", f.value);
-              const href = params.toString() ? `/admin/assets?${params.toString()}` : "/admin/assets";
+              const href = params.toString()
+                ? `/admin/assets?${params.toString()}`
+                : "/admin/assets";
 
               return (
                 <Link

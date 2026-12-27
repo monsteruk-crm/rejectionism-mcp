@@ -65,7 +65,9 @@ export default async function WebsitesListPage(props: {
                       <p className="mt-1 font-heading text-sm font-bold text-ink/90">{site.name}</p>
                       <p className="mt-1 text-xs text-ink/80">{site.purpose}</p>
                       {site.notes && (
-                        <p className="mt-1 font-mono text-[11px] text-rejection-red">{site.notes}</p>
+                        <p className="mt-1 font-mono text-[11px] text-rejection-red">
+                          {site.notes}
+                        </p>
                       )}
                       {(site.deploymentUrl || site.repositoryUrl) && (
                         <div className="mt-2 flex flex-wrap gap-4 text-xs font-mono">

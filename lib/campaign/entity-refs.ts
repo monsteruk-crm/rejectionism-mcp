@@ -1,11 +1,7 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import type { EntityType } from "./schemas";
-import {
-  CAMPAIGN_ENTITY_TYPES,
-  type CampaignEntityType,
-  type EntityRef,
-} from "./tag-schemas";
+import { CAMPAIGN_ENTITY_TYPES, type CampaignEntityType, type EntityRef } from "./tag-schemas";
 import { Prisma } from "@/app/generated/prisma/client";
 
 /**
@@ -100,10 +96,7 @@ export async function findEntityTitleTx(
  * any future callers operating inside a Prisma transaction call this helper
  * so that title lookups share the enclosing transaction's snapshot.
  */
-export async function getEntityTitlesTx(
-  tx: Tx,
-  refs: EntityRef[],
-): Promise<Map<string, string>> {
+export async function getEntityTitlesTx(tx: Tx, refs: EntityRef[]): Promise<Map<string, string>> {
   const idsByType = new Map<CampaignEntityType, Set<string>>();
   for (const ref of refs) {
     const ids = idsByType.get(ref.entityType) ?? new Set<string>();

@@ -5,6 +5,7 @@ Your task is NOT to implement anything.
 Your task is to transform the specification into a SIMPLE, DETERMINISTIC, UNAMBIGUOUS EXECUTION PLAN that another model can follow almost mechanically.
 
 Assume the execution model:
+
 - is competent at TypeScript / Next.js / Prisma
 - can inspect the repository
 - can edit multiple files
@@ -27,6 +28,7 @@ Do not leave questions such as:
 Resolve those decisions yourself and state exactly what the execution model should do.
 
 Review the original prompt for:
+
 - contradictions
 - underspecified behavior
 - unnecessary complexity
@@ -38,6 +40,7 @@ Review the original prompt for:
 - places where two different implementations could reasonably result
 
 Where ambiguity exists, choose the simplest implementation that:
+
 1. preserves the existing CampaignOS architecture,
 2. satisfies the requested behavior,
 3. is easy to test,
@@ -54,6 +57,7 @@ Then produce an execution plan with the following exact structure.
 State all decisions the implementation model must treat as fixed.
 
 Examples:
+
 - exact authentication mechanism
 - exact cookie/session strategy
 - exact MCP authentication strategy
@@ -72,6 +76,7 @@ Do not provide alternatives.
 Give the exact Prisma changes.
 
 For every new model and enum provide:
+
 - model/enum name
 - fields
 - types
@@ -130,6 +135,7 @@ Do not tell the implementation model to work on later phases until the current p
 Give the final exact list of MCP tools after this work.
 
 For every new tool specify:
+
 - exact tool name
 - read/write classification
 - purpose
@@ -157,6 +163,7 @@ For example:
 /upload/[token]
 
 For each route state:
+
 - authentication requirement
 - purpose
 - primary actions
@@ -169,6 +176,7 @@ Be explicit about the public upload flow.
 Write the exact UploadRequest lifecycle/state machine.
 
 Include:
+
 - creation
 - token generation
 - token hashing
@@ -184,6 +192,7 @@ Include:
 - error/retry behavior
 
 Resolve exactly what happens if:
+
 - Blob upload succeeds but finalization fails
 - only some files upload successfully
 - an expired link is opened
@@ -203,11 +212,13 @@ AssetRevision
 AssetRepresentation
 
 Explain exactly what constitutes:
+
 - a new Asset
 - a new revision
 - another representation of an existing revision
 
 Define the behavior of the three UploadRequest targeting modes:
+
 - no target
 - targetAssetId
 - targetRevisionId
@@ -219,6 +230,7 @@ Define how existing legacy assets behave after migration.
 Turn all security requirements into explicit implementation checks.
 
 Include:
+
 - password handling
 - session cookie
 - MCP Bearer token
@@ -242,6 +254,7 @@ Feature | Test | Expected result
 Cover all important normal and failure paths.
 
 Separate:
+
 - unit tests
 - database integration tests
 - MCP smoke tests

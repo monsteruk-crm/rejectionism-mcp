@@ -269,9 +269,7 @@ describe("Finalization races and replay", () => {
     const request = await createOpenRequest();
     const item = await reserveAndVerifyPng(request, crypto.randomUUID());
     const submissionKey = crypto.randomUUID();
-    const input = finalizeInput(submissionKey, [
-      singleFileItem(item.fileId, item.clientItemId),
-    ]);
+    const input = finalizeInput(submissionKey, [singleFileItem(item.fileId, item.clientItemId)]);
 
     const [first, second] = await Promise.all([
       finalizeUploadRequest(request.rawToken, input),
@@ -315,14 +313,8 @@ describe("Finalization races and replay", () => {
     const itemPayload = singleFileItem(item.fileId, item.clientItemId);
 
     const [a, b] = await Promise.all([
-      finalizeUploadRequest(
-        request.rawToken,
-        finalizeInput(crypto.randomUUID(), [itemPayload]),
-      ),
-      finalizeUploadRequest(
-        request.rawToken,
-        finalizeInput(crypto.randomUUID(), [itemPayload]),
-      ),
+      finalizeUploadRequest(request.rawToken, finalizeInput(crypto.randomUUID(), [itemPayload])),
+      finalizeUploadRequest(request.rawToken, finalizeInput(crypto.randomUUID(), [itemPayload])),
     ]);
 
     const successes = [a, b].filter((outcome) => outcome.ok);
@@ -376,9 +368,7 @@ describe("Finalization races and replay", () => {
     const request = await createOpenRequest();
     const item = await reserveAndVerifyPng(request, crypto.randomUUID());
     const submissionKey = crypto.randomUUID();
-    const input = finalizeInput(submissionKey, [
-      singleFileItem(item.fileId, item.clientItemId),
-    ]);
+    const input = finalizeInput(submissionKey, [singleFileItem(item.fileId, item.clientItemId)]);
 
     const original = expectOk(await finalizeUploadRequest(request.rawToken, input));
 

@@ -31,6 +31,7 @@ If something fails:
 
 STOP that test.
 Record:
+
 - expected
 - actual
 - UI symptoms
@@ -158,11 +159,13 @@ AGENT:
 Verify MCP still works independently.
 
 PASS if:
+
 - invalid Admin password fails
 - valid password succeeds
 - MCP connection remains functional
 
-------------------------------------------------------------
+---
+
 TEST 1.2 — SESSION
 
 HUMAN:
@@ -179,7 +182,8 @@ EXPECTED:
 
 Session persists.
 
-------------------------------------------------------------
+---
+
 TEST 1.3 — LOGOUT
 
 HUMAN:
@@ -263,7 +267,8 @@ Verify:
 
 PASS / FAIL.
 
-------------------------------------------------------------
+---
+
 TEST 3.2 — MODIFY THROUGH MCP
 
 AGENT:
@@ -284,7 +289,8 @@ Status now IN_PROGRESS.
 
 PASS / FAIL.
 
-------------------------------------------------------------
+---
+
 TEST 3.3 — BLOCKED VALIDATION
 
 Attempt to move the item to BLOCKED without blockedReason.
@@ -304,7 +310,8 @@ Accepted.
 
 Human verifies UI.
 
-------------------------------------------------------------
+---
+
 TEST 3.4 — DONE EVIDENCE RULE
 
 Attempt DONE without:
@@ -394,7 +401,8 @@ Retrieve it through Canon MCP tools.
 
 Verify exact value.
 
-------------------------------------------------------------
+---
+
 TEST 5.2
 
 Update it through whichever interface was NOT used to create it.
@@ -478,7 +486,8 @@ Find asset through MCP.
 
 Verify metadata.
 
-------------------------------------------------------------
+---
+
 TEST 7.2 — FILE REPRESENTATIONS
 
 Prepare 2–3 harmless small files.
@@ -512,7 +521,8 @@ Verify:
 
 PASS / FAIL.
 
-------------------------------------------------------------
+---
+
 TEST 7.3 — REVISION
 
 Create a new revision for the test Asset.
@@ -596,7 +606,8 @@ Return public URL.
 
 Agent gives URL to human.
 
-------------------------------------------------------------
+---
+
 TEST 9.2 — PUBLIC ACCESS
 
 HUMAN:
@@ -617,7 +628,8 @@ EXPECTED NOT TO HAPPEN:
 - campaign data exposure
 - unrelated assets displayed
 
-------------------------------------------------------------
+---
+
 TEST 9.3 — MULTI-ASSET SUBMISSION
 
 HUMAN:
@@ -643,7 +655,8 @@ Verify all three submitted items are present.
 
 Verify UploadRequest is SUBMITTED/consumed.
 
-------------------------------------------------------------
+---
+
 TEST 9.4 — REUSE
 
 HUMAN:
@@ -712,7 +725,8 @@ EXPECTED:
 
 CREATED.
 
-------------------------------------------------------------
+---
+
 TEST 11.2 — HUMAN BACK-OFFICE
 
 HUMAN:
@@ -741,7 +755,8 @@ Metadata and relationships sections visible.
 
 PASS / FAIL.
 
-------------------------------------------------------------
+---
+
 TEST 11.3 — PIN
 
 HUMAN:
@@ -756,7 +771,8 @@ EXPECTED:
 
 pinned = true.
 
-------------------------------------------------------------
+---
+
 TEST 11.4 — SMART RECALL
 
 AGENT:
@@ -778,7 +794,8 @@ Test memory appears with:
 
 PASS / FAIL.
 
-------------------------------------------------------------
+---
+
 TEST 11.5 — DUPLICATE PREVENTION
 
 AGENT:
@@ -799,7 +816,8 @@ or:
 
 Verify through Admin that only one current record exists.
 
-------------------------------------------------------------
+---
+
 TEST 11.6 — SUPERSESSION
 
 Create a replacement:
@@ -1279,7 +1297,7 @@ Environment:
 MCP client:
 <client name>
 
---------------------------------------------------
+---
 
 CORE
 
@@ -1320,7 +1338,7 @@ MCP/Admin parity ........... PASS / FAIL
 Public upload isolation .... PASS / FAIL
 Cross-client memory ........ PASS / FAIL
 
---------------------------------------------------
+---
 
 FAILURES
 
@@ -1336,13 +1354,13 @@ SEVERITY:
 LIKELY AREA:
 REPRODUCTION STEPS:
 
---------------------------------------------------
+---
 
 UX ISSUES
 
 List separately.
 
---------------------------------------------------
+---
 
 UNTESTED
 

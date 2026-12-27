@@ -47,12 +47,12 @@ describe("tag slug schema", () => {
 
 describe("entity ref schema", () => {
   it("accepts only the original seven entity types", () => {
-    expect(
-      EntityRefSchema.safeParse({ entityType: "WORK_ITEM", entityId: "w1" }).success,
-    ).toBe(true);
-    expect(
-      EntityRefSchema.safeParse({ entityType: "CONTENT_ITEM", entityId: "c1" }).success,
-    ).toBe(true);
+    expect(EntityRefSchema.safeParse({ entityType: "WORK_ITEM", entityId: "w1" }).success).toBe(
+      true,
+    );
+    expect(EntityRefSchema.safeParse({ entityType: "CONTENT_ITEM", entityId: "c1" }).success).toBe(
+      true,
+    );
     // Additions are never taggable/linkable targets.
     expect(
       EntityRefSchema.safeParse({ entityType: "UPLOAD_REQUEST", entityId: "u1" }).success,
@@ -83,9 +83,9 @@ describe("tag input schemas", () => {
     });
     expect(parsed.entityId).toBe("asset-1");
     expect(parsed.tag).toBe("Primary Seal");
-    expect(TagEntityInputSchema.safeParse({ entityType: "ASSET", entityId: "a", tag: "" }).success).toBe(
-      false,
-    );
+    expect(
+      TagEntityInputSchema.safeParse({ entityType: "ASSET", entityId: "a", tag: "" }).success,
+    ).toBe(false);
     expect(
       TagEntityInputSchema.safeParse({ entityType: "ASSET", entityId: "a", tag: "x".repeat(81) })
         .success,
@@ -94,12 +94,18 @@ describe("tag input schemas", () => {
 
   it("requires canonical slugs for untagging", () => {
     expect(
-      UntagEntityInputSchema.safeParse({ entityType: "ASSET", entityId: "a1", tagSlug: "primary-seal" })
-        .success,
+      UntagEntityInputSchema.safeParse({
+        entityType: "ASSET",
+        entityId: "a1",
+        tagSlug: "primary-seal",
+      }).success,
     ).toBe(true);
     expect(
-      UntagEntityInputSchema.safeParse({ entityType: "ASSET", entityId: "a1", tagSlug: "Not A Slug" })
-        .success,
+      UntagEntityInputSchema.safeParse({
+        entityType: "ASSET",
+        entityId: "a1",
+        tagSlug: "Not A Slug",
+      }).success,
     ).toBe(false);
   });
 });

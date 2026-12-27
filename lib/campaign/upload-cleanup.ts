@@ -96,7 +96,9 @@ export async function selectDiscardableUploadFiles(
       blobPathname: true,
       status: true,
       expectedByteSize: true,
-      uploadRequest: { select: { status: true, expiresAt: true, submittedAt: true, revokedAt: true } },
+      uploadRequest: {
+        select: { status: true, expiresAt: true, submittedAt: true, revokedAt: true },
+      },
     },
     orderBy: { createdAt: "asc" },
     take: options.limit ?? 100,
@@ -239,7 +241,13 @@ export async function discardUploadFile(
  * `apply: true` discards and deletes them.
  */
 export async function runUploadCleanup(
-  options: { apply?: boolean; provider?: BlobStorageProvider; limit?: number; now?: Date; requestId?: string } = {},
+  options: {
+    apply?: boolean;
+    provider?: BlobStorageProvider;
+    limit?: number;
+    now?: Date;
+    requestId?: string;
+  } = {},
 ): Promise<CleanupSummary> {
   const apply = options.apply ?? false;
   const provider = options.provider ?? getStorageProvider();

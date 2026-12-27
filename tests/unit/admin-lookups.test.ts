@@ -5,9 +5,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/prisma", () => ({
   getPrisma: vi.fn(() => ({
     workItem: {
-      findMany: vi.fn().mockResolvedValue([
-        { id: "item-1", title: "Task 1", version: 1, status: "BACKLOG" },
-      ]),
+      findMany: vi
+        .fn()
+        .mockResolvedValue([{ id: "item-1", title: "Task 1", version: 1, status: "BACKLOG" }]),
       count: vi.fn().mockResolvedValue(1),
     },
     canonEntry: {
@@ -36,7 +36,15 @@ vi.mock("@/lib/prisma", () => ({
     },
     assetRevision: {
       findMany: vi.fn().mockResolvedValue([
-        { id: "rev-1", assetId: "asset-1", revisionNumber: 1, label: null, notes: null, representations: [], createdAt: new Date() },
+        {
+          id: "rev-1",
+          assetId: "asset-1",
+          revisionNumber: 1,
+          label: null,
+          notes: null,
+          representations: [],
+          createdAt: new Date(),
+        },
       ]),
       count: vi.fn().mockResolvedValue(1),
     },

@@ -33,7 +33,9 @@ export function normalizeDatabaseUrl(rawUrl) {
     if (err instanceof Error && err.message.startsWith("Unsupported database protocol")) {
       throw err;
     }
-    throw new Error(`Failed to parse database URL: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(
+      `Failed to parse database URL: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 }
 

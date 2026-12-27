@@ -35,9 +35,7 @@ describe("smoke failure categorization", () => {
     expect(categorizeFailure(new SmokeCheckError("WRITE_BLOCKED"))).toBe(
       FAILURE_CATEGORIES.WRITE_BLOCKED,
     );
-    expect(categorizeFailure(new SmokeCheckError("TRANSPORT"))).toBe(
-      FAILURE_CATEGORIES.TRANSPORT,
-    );
+    expect(categorizeFailure(new SmokeCheckError("TRANSPORT"))).toBe(FAILURE_CATEGORIES.TRANSPORT);
   });
 
   it("discards unmarked transport text instead of echoing it", () => {
@@ -77,9 +75,7 @@ describe("smoke log formatting", () => {
         // Simulates a tool returning an error payload the client must not print.
         throw new Error(`[ERROR] ${PAYLOAD_SENTINEL} token=${TOKEN_SENTINEL}`);
       } catch (error) {
-        console.error(
-          formatCheckFailed("campaign_create_upload_link", categorizeFailure(error)),
-        );
+        console.error(formatCheckFailed("campaign_create_upload_link", categorizeFailure(error)));
       }
     } finally {
       console.error = originalError;
@@ -120,10 +116,10 @@ describe("tool catalogue validation", () => {
   });
 
   it("accepts the exact expected inventory", () => {
-    const failures = validateToolCatalogue([tool("echo"), tool("check_database")], [
-      "echo",
-      "check_database",
-    ]);
+    const failures = validateToolCatalogue(
+      [tool("echo"), tool("check_database")],
+      ["echo", "check_database"],
+    );
     expect(failures).toEqual([]);
   });
 

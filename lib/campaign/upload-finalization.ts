@@ -589,7 +589,10 @@ export async function finalizeUploadRequestByRequestId(
         const now = new Date();
 
         if (locked.status === "SUBMITTED") {
-          if (locked.submissionKey === input.submissionKey && locked.submissionHash === submissionHash) {
+          if (
+            locked.submissionKey === input.submissionKey &&
+            locked.submissionHash === submissionHash
+          ) {
             // Identical-request replay: return the stored receipt without writes
             const stored = locked.submissionReceipt as StoredReceipt | null;
             if (!stored) {

@@ -34,12 +34,12 @@ If full token management is not approved, provide a safe intermediate design and
 
 - Add durable platform-backed or storage-backed rate limiting for login, MCP, upload capability validation, and expensive search paths. Do not use an in-memory-only limiter.
 - Add tested security headers to admin, login, MCP, API, and upload routes:
-    - content-security policy compatible with the app
-    - anti-framing protection
-    - no-sniff
-    - strict referrer policy
-    - noindex/no-cache on sensitive routes
-    - HSTS only in production
+  - content-security policy compatible with the app
+  - anti-framing protection
+  - no-sniff
+  - strict referrer policy
+  - noindex/no-cache on sensitive routes
+  - HSTS only in production
 - Verify cookie/session flags, CSRF posture for state-changing admin actions, redirect safety, and logout invalidation.
 - Verify auth failures, validation errors, logs, and telemetry never expose credentials or private data.
 

@@ -43,7 +43,10 @@ async function main() {
       process.exit(1);
     }
   } catch (err) {
-    console.error("Failed to connect to readiness endpoint:", err instanceof Error ? err.message : String(err));
+    console.error(
+      "Failed to connect to readiness endpoint:",
+      err instanceof Error ? err.message : String(err),
+    );
     process.exit(1);
   }
 }

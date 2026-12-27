@@ -35,9 +35,7 @@ vi.mock("next/server", () => {
       return {
         get: (name: string) => {
           const lower = name.toLowerCase();
-          const match = Object.entries(this._headers).find(
-            ([key]) => key.toLowerCase() === lower,
-          );
+          const match = Object.entries(this._headers).find(([key]) => key.toLowerCase() === lower);
           return match?.[1] ?? null;
         },
       };
@@ -224,9 +222,7 @@ describe("MCP transport authentication", () => {
 
   it("rejects the session cookie value as an MCP credential", async () => {
     const token = createSessionToken() as string;
-    const outcome = await authenticateMcpRequest(
-      requestWith({ authorization: `Bearer ${token}` }),
-    );
+    const outcome = await authenticateMcpRequest(requestWith({ authorization: `Bearer ${token}` }));
     expect(outcome.ok).toBe(false);
   });
 
@@ -264,8 +260,7 @@ describe("admin session boundaries", () => {
     process.env.CAMPAIGNOS_BASE_URL = "https://campaignos.example.org";
     const headersModule = await import("next/headers");
     (headersModule.headers as ReturnType<typeof vi.fn>).mockImplementation(
-      async () =>
-        new Map([["origin", "https://evil.example.net"]]),
+      async () => new Map([["origin", "https://evil.example.net"]]),
     );
 
     await expect(requireAdminAction()).rejects.toThrow("Cross-origin request rejected.");

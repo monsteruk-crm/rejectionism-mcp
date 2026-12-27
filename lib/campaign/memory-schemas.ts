@@ -5,12 +5,7 @@ import {
   MemorySourceTypeFilterSchema,
   MemoryStatusSchema,
 } from "./schemas";
-import type {
-  MemoryCategory,
-  MemorySort,
-  MemorySourceTypeFilter,
-  MemoryStatus,
-} from "./schemas";
+import type { MemoryCategory, MemorySort, MemorySourceTypeFilter, MemoryStatus } from "./schemas";
 export type { MemoryCategory, MemorySort, MemorySourceTypeFilter, MemoryStatus };
 import {
   CampaignEntityTypeSchema,
@@ -20,10 +15,7 @@ import {
   TagSlugSchema,
   type EntityRef,
 } from "./tag-schemas";
-import {
-  EntityRelationTypeSchema,
-  type EntityRelationType,
-} from "./relation-schemas";
+import { EntityRelationTypeSchema, type EntityRelationType } from "./relation-schemas";
 
 /**
  * Browser-safe CampaignMemory input and DTO schemas (ADR 0007, brief sections
@@ -69,11 +61,7 @@ export const MemoryConfidenceSchema = z.coerce
   .min(0, "confidence must be between 0 and 100.")
   .max(100, "confidence must be between 0 and 100.");
 
-export const MemorySourceLabelSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(200);
+export const MemorySourceLabelSchema = z.string().trim().min(1).max(200);
 
 export const MemorySourceUrlSchema = z
   .string()
@@ -432,11 +420,7 @@ export interface MemoryListOutputDto {
   offset: number;
 }
 
-export type MemoryRememberOutcome =
-  | "CREATED"
-  | "DUPLICATE"
-  | "ALREADY_CURRENT"
-  | "KEY_CONFLICT";
+export type MemoryRememberOutcome = "CREATED" | "DUPLICATE" | "ALREADY_CURRENT" | "KEY_CONFLICT";
 
 export interface MemoryNextAction {
   tool: "campaign_get_memory" | "campaign_update_memory" | "campaign_supersede_memory" | "cancel";

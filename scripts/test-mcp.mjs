@@ -53,7 +53,9 @@ async function testEndpoint(endpointPath) {
     const echoRes = await client.callTool({ name: "echo", arguments: { message: "Ping" } });
     if (echoRes.isError) throw new Error("TOOL_RESULT_ERROR: echo rejected the request");
 
-    console.log(`✓ ${safeEndpointPath(endpointPath)} passed tool parity and basic transport verification.`);
+    console.log(
+      `✓ ${safeEndpointPath(endpointPath)} passed tool parity and basic transport verification.`,
+    );
   } finally {
     await client.close();
   }

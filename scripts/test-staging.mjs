@@ -22,7 +22,9 @@ async function main() {
 
   if (!stagingOrigin) {
     console.log("BLOCKED: CAMPAIGNOS_STAGING_BASE_URL is not configured.");
-    console.log("Staging verification requires explicit staging environment credentials and authority.");
+    console.log(
+      "Staging verification requires explicit staging environment credentials and authority.",
+    );
     // Exit 0 as documented when staging is not configured / blocked without failing build
     process.exit(0);
   }

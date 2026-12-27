@@ -35,14 +35,10 @@ export function legacyRevisionId(assetId: string): string {
 }
 
 function isLegacyMigrationConflict(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
-  );
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
-export async function backfillLegacyAssets(): Promise<
-  ServiceResult<LegacyAssetBackfillSummary>
-> {
+export async function backfillLegacyAssets(): Promise<ServiceResult<LegacyAssetBackfillSummary>> {
   try {
     const prisma = getPrisma();
 

@@ -256,7 +256,8 @@ export function registerCampaignTools(server: McpServer) {
       const res = await createWorkItem(args, "mcp");
       return toMcpToolResult(
         res as any,
-        (data: any) => `Work item created: "${data.title}" (ID: ${data.id}, Version: ${data.version}).`,
+        (data: any) =>
+          `Work item created: "${data.title}" (ID: ${data.id}, Version: ${data.version}).`,
       );
     },
   );
@@ -319,8 +320,7 @@ export function registerCampaignTools(server: McpServer) {
     "campaign_create_canon",
     {
       title: "Create Canon Entry",
-      description:
-        "Create a new authoritative campaign canon fact, slogan, role, or papal name.",
+      description: "Create a new authoritative campaign canon fact, slogan, role, or papal name.",
       inputSchema: CreateCanonEntryInputSchema,
       outputSchema: CanonEntryDtoSchema,
       annotations: {
@@ -332,10 +332,7 @@ export function registerCampaignTools(server: McpServer) {
     },
     async (args) => {
       const res = await createCanonEntry(args, "mcp");
-      return toMcpToolResult(
-        res as any,
-        (data: any) => `Canon entry created: "${data.key}".`,
-      );
+      return toMcpToolResult(res as any, (data: any) => `Canon entry created: "${data.key}".`);
     },
   );
 
@@ -406,10 +403,7 @@ export function registerCampaignTools(server: McpServer) {
     },
     async (args) => {
       const res = await getDecisionById(args.id);
-      return toMcpToolResult(
-        res as any,
-        (data: any) => `Retrieved decision: "${data.subject}".`,
-      );
+      return toMcpToolResult(res as any, (data: any) => `Retrieved decision: "${data.subject}".`);
     },
   );
 
@@ -484,15 +478,12 @@ export function registerCampaignTools(server: McpServer) {
         ...(args.selection ? { selection: args.selection } : {}),
         ...(args.derivative ? { derivative: args.derivative } : {}),
       });
-      return toMcpToolResult(
-        res as any,
-        (data: any) => {
-          const selection = data.selection
-            ? ` Selected ${data.selection.matchedRepresentationId ?? "no representation"}: ${data.selection.reason}`
-            : "";
-          return `Retrieved asset "${data.name}" (${data.revisions.length} revision(s), Status: ${data.status}).${selection}`;
-        },
-      );
+      return toMcpToolResult(res as any, (data: any) => {
+        const selection = data.selection
+          ? ` Selected ${data.selection.matchedRepresentationId ?? "no representation"}: ${data.selection.reason}`
+          : "";
+        return `Retrieved asset "${data.name}" (${data.revisions.length} revision(s), Status: ${data.status}).${selection}`;
+      });
     },
   );
 
@@ -668,12 +659,10 @@ export function registerCampaignTools(server: McpServer) {
     },
     async (args) => {
       const res = await setAssetVectorMaster(args, "mcp");
-      return toMcpToolResult(
-        res as any,
-        (data: any) =>
-          data.vectorMasterRepresentationId
-            ? `Vector master set to ${data.vectorMasterRepresentationId} (New Version: ${data.assetVersion}).`
-            : `Vector master cleared (New Version: ${data.assetVersion}).`,
+      return toMcpToolResult(res as any, (data: any) =>
+        data.vectorMasterRepresentationId
+          ? `Vector master set to ${data.vectorMasterRepresentationId} (New Version: ${data.assetVersion}).`
+          : `Vector master cleared (New Version: ${data.assetVersion}).`,
       );
     },
   );
@@ -734,7 +723,8 @@ export function registerCampaignTools(server: McpServer) {
             uploadUrl: res.data.uploadUrl,
           },
         } as any,
-        (data: any) => `Upload link created: ${data.uploadUrl} (Expires: ${data.uploadRequest.expiresAt}).`,
+        (data: any) =>
+          `Upload link created: ${data.uploadUrl} (Expires: ${data.uploadRequest.expiresAt}).`,
       );
     },
   );
@@ -854,7 +844,8 @@ export function registerCampaignTools(server: McpServer) {
             replacedRequestId: res.data.replacedId,
           },
         } as any,
-        (data: any) => `Upload link regenerated: ${data.uploadUrl} (Replaced ID: ${data.replacedRequestId}).`,
+        (data: any) =>
+          `Upload link regenerated: ${data.uploadUrl} (Replaced ID: ${data.replacedRequestId}).`,
       );
     },
   );
@@ -963,8 +954,7 @@ export function registerCampaignTools(server: McpServer) {
     "campaign_list_content",
     {
       title: "List Content Items",
-      description:
-        "List and filter scheduled or published campaign content across channels.",
+      description: "List and filter scheduled or published campaign content across channels.",
       inputSchema: ListContentItemsQuerySchema,
       outputSchema: ListContentItemsOutputSchema,
       annotations: {
@@ -1109,8 +1099,7 @@ export function registerCampaignTools(server: McpServer) {
     "campaign_create_contact",
     {
       title: "Create Contact",
-      description:
-        "Register a new campaign contact. Returns contact summary projection.",
+      description: "Register a new campaign contact. Returns contact summary projection.",
       inputSchema: CreateContactInputSchema,
       outputSchema: ContactDtoSchema,
       annotations: {
@@ -1376,20 +1365,23 @@ export function registerCampaignTools(server: McpServer) {
     },
     async (args) => {
       const res = await rememberMemory(args, "mcp");
-      return toMcpToolResult((res as unknown) as Parameters<typeof toMcpToolResult>[0], (data: any) => {
-        switch (data.outcome) {
-          case "CREATED":
-            return `Memory created: "${data.memory.title}" (ID: ${data.memory.id}).`;
-          case "DUPLICATE":
-            return `Memory not created: identical content already exists (existing ID: ${data.memory.id}).`;
-          case "ALREADY_CURRENT":
-            return `Memory unchanged: existing record already has identical content (ID: ${data.memory.id}).`;
-          case "KEY_CONFLICT":
-            return `Memory not created: key owner has different content (existing ID: ${data.memory.id}). No rows changed.`;
-          default:
-            return `Memory operation completed with outcome ${data.outcome}.`;
-        }
-      });
+      return toMcpToolResult(
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
+        (data: any) => {
+          switch (data.outcome) {
+            case "CREATED":
+              return `Memory created: "${data.memory.title}" (ID: ${data.memory.id}).`;
+            case "DUPLICATE":
+              return `Memory not created: identical content already exists (existing ID: ${data.memory.id}).`;
+            case "ALREADY_CURRENT":
+              return `Memory unchanged: existing record already has identical content (ID: ${data.memory.id}).`;
+            case "KEY_CONFLICT":
+              return `Memory not created: key owner has different content (existing ID: ${data.memory.id}). No rows changed.`;
+            default:
+              return `Memory operation completed with outcome ${data.outcome}.`;
+          }
+        },
+      );
     },
   );
 
@@ -1411,7 +1403,7 @@ export function registerCampaignTools(server: McpServer) {
     async (args) => {
       const res = await updateMemory(args, "mcp");
       return toMcpToolResult(
-        (res as unknown) as Parameters<typeof toMcpToolResult>[0],
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
         (data: any) =>
           `Memory updated: "${data.memory.title}" (Version: ${data.memory.version}, changed: ${data.changed}).`,
       );
@@ -1436,7 +1428,7 @@ export function registerCampaignTools(server: McpServer) {
     async (args) => {
       const res = await supersedeMemory(args, "mcp");
       return toMcpToolResult(
-        (res as unknown) as Parameters<typeof toMcpToolResult>[0],
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
         (data: any) =>
           `Memory superseded: old "${data.supersededMemory.title}" replaced by new "${data.memory.title}" (Predecessor now SUPERSEDED).`,
       );
@@ -1461,9 +1453,8 @@ export function registerCampaignTools(server: McpServer) {
     async (args) => {
       const res = await archiveMemory(args, "mcp");
       return toMcpToolResult(
-        (res as unknown) as Parameters<typeof toMcpToolResult>[0],
-        (data: any) =>
-          `Memory archived: "${data.memory.title}" (changed: ${data.changed}).`,
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
+        (data: any) => `Memory archived: "${data.memory.title}" (changed: ${data.changed}).`,
       );
     },
   );
@@ -1486,7 +1477,7 @@ export function registerCampaignTools(server: McpServer) {
     async (args) => {
       const res = await getMemory(args);
       return toMcpToolResult(
-        (res as unknown) as Parameters<typeof toMcpToolResult>[0],
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
         (data: any) =>
           `Retrieved memory "${data.memory.title}" (Status: ${data.memory.status}, Version: ${data.memory.version}).`,
       );
@@ -1511,7 +1502,7 @@ export function registerCampaignTools(server: McpServer) {
     async (args) => {
       const res = await listMemories(args);
       return toMcpToolResult(
-        (res as unknown) as Parameters<typeof toMcpToolResult>[0],
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
         (data: any) => `Retrieved ${data.items.length} of ${data.total} memories.`,
       );
     },
@@ -1535,7 +1526,7 @@ export function registerCampaignTools(server: McpServer) {
     async (args) => {
       const res = await recallMemories(args);
       return toMcpToolResult(
-        (res as unknown) as Parameters<typeof toMcpToolResult>[0],
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
         (data: any) => `Recalled ${data.items.length} of ${data.limit} requested memories.`,
       );
     },
@@ -1559,7 +1550,7 @@ export function registerCampaignTools(server: McpServer) {
     async (args) => {
       const res = await getCampaignContext(args);
       return toMcpToolResult(
-        (res as unknown) as Parameters<typeof toMcpToolResult>[0],
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
         (data: any) =>
           `Compiled context: ${data.canon.length} canon, ${data.recentDecisions.length} decisions, ${data.memories.length} memories, ${data.relatedWorkItems.length} work items, ${data.relatedAssets.length} assets, ${data.authorityWarnings.length} authority review notices.`,
       );

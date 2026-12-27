@@ -20,7 +20,9 @@ describe("lib/campaign/readiness.ts", () => {
     expect(computeUrlFingerprint("")).toBeNull();
     expect(computeUrlFingerprint("invalid-url")).toBeNull();
 
-    const fp = computeUrlFingerprint("postgresql://user:pass@localhost:5432/campaignos?schema=public");
+    const fp = computeUrlFingerprint(
+      "postgresql://user:pass@localhost:5432/campaignos?schema=public",
+    );
     expect(fp).toBeDefined();
     expect(fp).toHaveLength(64);
   });

@@ -87,7 +87,10 @@ export function UploadRequestForm(props: {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label htmlFor="expiresInDays" className="block font-heading font-bold uppercase text-ink">
+            <label
+              htmlFor="expiresInDays"
+              className="block font-heading font-bold uppercase text-ink"
+            >
               Expires In (Days)
             </label>
             <input
@@ -125,7 +128,10 @@ export function UploadRequestForm(props: {
 
           <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="targetAssetId" className="block font-mono text-[11px] uppercase text-ink/80">
+              <label
+                htmlFor="targetAssetId"
+                className="block font-mono text-[11px] uppercase text-ink/80"
+              >
                 Target Asset ID
               </label>
               <input
@@ -139,7 +145,10 @@ export function UploadRequestForm(props: {
             </div>
 
             <div>
-              <label htmlFor="targetRevisionId" className="block font-mono text-[11px] uppercase text-ink/80">
+              <label
+                htmlFor="targetRevisionId"
+                className="block font-mono text-[11px] uppercase text-ink/80"
+              >
                 Target Revision ID
               </label>
               <input

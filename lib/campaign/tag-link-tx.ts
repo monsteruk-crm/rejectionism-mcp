@@ -2,11 +2,7 @@ import "server-only";
 import { Prisma } from "@/app/generated/prisma/client";
 import { createActivityTx } from "./activity";
 import { findEntityTitleTx } from "./entity-refs";
-import {
-  normalizeTagSlug,
-  type CampaignEntityType,
-  type EntityRef,
-} from "./tag-schemas";
+import { normalizeTagSlug, type CampaignEntityType, type EntityRef } from "./tag-schemas";
 import type { MutationSource } from "./schemas";
 
 /**
@@ -51,11 +47,17 @@ export async function tagEntityTx(options: AttachOneTagOptions): Promise<{
   const { tx, entity, tagDisplay, source } = options;
   const slug = normalizeTagSlug(tagDisplay);
   if (slug.length === 0 || slug.length > 80) {
-    throw new MemoryTxError("INVALID_TAG_SLUG", "tag must normalize to a slug of 1..80 lowercase ASCII characters.");
+    throw new MemoryTxError(
+      "INVALID_TAG_SLUG",
+      "tag must normalize to a slug of 1..80 lowercase ASCII characters.",
+    );
   }
   const title = await findEntityTitleTx(tx, entity.entityType, entity.entityId);
   if (title === null) {
-    throw new MemoryTxError("ENTITY_NOT_FOUND", `${entity.entityType} entity ${entity.entityId} not found.`);
+    throw new MemoryTxError(
+      "ENTITY_NOT_FOUND",
+      `${entity.entityType} entity ${entity.entityId} not found.`,
+    );
   }
   let tag = await tx.tag.findUnique({ where: { slug } });
   let tagCreated = false;
@@ -123,7 +125,10 @@ export async function untagEntityTx(options: {
   const { tx, entity, tagSlug, source } = options;
   const title = await findEntityTitleTx(tx, entity.entityType, entity.entityId);
   if (title === null) {
-    throw new MemoryTxError("ENTITY_NOT_FOUND", `${entity.entityType} entity ${entity.entityId} not found.`);
+    throw new MemoryTxError(
+      "ENTITY_NOT_FOUND",
+      `${entity.entityType} entity ${entity.entityId} not found.`,
+    );
   }
   const tag = await tx.tag.findUnique({ where: { slug: tagSlug } });
   if (!tag) {
@@ -184,15 +189,24 @@ export async function linkEntitiesTx(options: {
     throw new MemoryTxError("SELF_RELATION", "A relation cannot link an entity to itself.");
   }
   if (input.relationType === "USES_ASSET" && input.to.entityType !== "ASSET") {
-    throw new MemoryTxError("INVALID_USES_ASSET_TARGET", "USES_ASSET relations require the target entity to be an ASSET.");
+    throw new MemoryTxError(
+      "INVALID_USES_ASSET_TARGET",
+      "USES_ASSET relations require the target entity to be an ASSET.",
+    );
   }
   const fromTitle = await findEntityTitleTx(tx, input.from.entityType, input.from.entityId);
   if (fromTitle === null) {
-    throw new MemoryTxError("ENTITY_NOT_FOUND", `${input.from.entityType} entity ${input.from.entityId} not found.`);
+    throw new MemoryTxError(
+      "ENTITY_NOT_FOUND",
+      `${input.from.entityType} entity ${input.from.entityId} not found.`,
+    );
   }
   const toTitle = await findEntityTitleTx(tx, input.to.entityType, input.to.entityId);
   if (toTitle === null) {
-    throw new MemoryTxError("ENTITY_NOT_FOUND", `${input.to.entityType} entity ${input.to.entityId} not found.`);
+    throw new MemoryTxError(
+      "ENTITY_NOT_FOUND",
+      `${input.to.entityType} entity ${input.to.entityId} not found.`,
+    );
   }
   const existing = await tx.entityRelation.findUnique({
     where: {
@@ -209,7 +223,10 @@ export async function linkEntitiesTx(options: {
     if ((existing.notes ?? null) === (input.notes ?? null)) {
       return { relationId: existing.id, changed: false };
     }
-    throw new MemoryTxError("RELATION_NOTE_CONFLICT", "A relation with different notes already exists; notes are immutable.");
+    throw new MemoryTxError(
+      "RELATION_NOTE_CONFLICT",
+      "A relation with different notes already exists; notes are immutable.",
+    );
   }
   const created = await tx.entityRelation.create({
     data: {

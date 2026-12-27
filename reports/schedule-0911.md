@@ -15,13 +15,13 @@
 
 ## Schedule Table
 
-| Time Window | Activity | Duration |
-|-------------|----------|----------|
-| 09:00–10:00 | Task A | 60 min |
-| 10:00–10:30 | Meeting (blocked) | — |
-| 10:30–11:00 | Task C | 30 min |
-| 11:00–11:45 | Task B | 45 min |
-| 11:45–12:00 | Buffer | 15 min |
+| Time Window | Activity          | Duration |
+| ----------- | ----------------- | -------- |
+| 09:00–10:00 | Task A            | 60 min   |
+| 10:00–10:30 | Meeting (blocked) | —        |
+| 10:30–11:00 | Task C            | 30 min   |
+| 11:00–11:45 | Task B            | 45 min   |
+| 11:45–12:00 | Buffer            | 15 min   |
 
 **Completion time:** 11:45 (15 minutes before deadline)
 

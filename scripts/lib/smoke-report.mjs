@@ -72,9 +72,10 @@ export function safeEndpointPath(endpointPath) {
     return "/";
   }
   const withoutQuery = endpointPath.split(/[?#]/)[0];
-  const trimmed = withoutQuery.endsWith("/") && withoutQuery.length > 1
-    ? withoutQuery.slice(0, -1)
-    : withoutQuery;
+  const trimmed =
+    withoutQuery.endsWith("/") && withoutQuery.length > 1
+      ? withoutQuery.slice(0, -1)
+      : withoutQuery;
   return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
 }
 
@@ -134,12 +135,7 @@ export function validateToolCatalogue(tools, expectedNames) {
       failures.push(`contract_mismatch: tool ${name} has no annotations`);
       continue;
     }
-    for (const hint of [
-      "readOnlyHint",
-      "destructiveHint",
-      "idempotentHint",
-      "openWorldHint",
-    ]) {
+    for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"]) {
       if (typeof annotations[hint] !== "boolean") {
         failures.push(`contract_mismatch: tool ${name} annotation ${hint} is not boolean`);
       }

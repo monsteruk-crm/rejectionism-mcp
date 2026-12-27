@@ -26,7 +26,8 @@ export default function UploadLayout({ children }: { children: ReactNode }) {
       <main className="max-w-3xl mx-auto w-full flex-1">{children}</main>
 
       <footer className="max-w-3xl mx-auto w-full mt-12 pt-4 border-t border-ink/10 text-xs font-mono text-ink/50 text-center">
-        REJECTIONISM CAMPAIGN OS &bull; AUTHORIZED SUBMISSIONS ONLY &bull; ZERO TRACKING &bull; PRIVATE STORAGE
+        REJECTIONISM CAMPAIGN OS &bull; AUTHORIZED SUBMISSIONS ONLY &bull; ZERO TRACKING &bull;
+        PRIVATE STORAGE
       </footer>
     </div>
   );

@@ -8,21 +8,13 @@ export function CreateAssetPanel() {
   const [tab, setTab] = useState<"metadata" | "external">("metadata");
   const [isOpen, setIsOpen] = useState(false);
 
-  const [metaState, metaAction, isMetaPending] = useActionState(
-    createAssetMetadataAction,
-    null,
-  );
-  const [extState, extAction, isExtPending] = useActionState(
-    createExternalAssetAction,
-    null,
-  );
+  const [metaState, metaAction, isMetaPending] = useActionState(createAssetMetadataAction, null);
+  const [extState, extAction, isExtPending] = useActionState(createExternalAssetAction, null);
 
   return (
     <div className="border-2 border-ink bg-paper p-6 shadow-[4px_4px_0px_0px_rgba(13,13,13,1)]">
       <div className="flex items-center justify-between border-b-2 border-ink pb-3">
-        <h2 className="font-heading text-xl font-black uppercase">
-          Register New Asset
-        </h2>
+        <h2 className="font-heading text-xl font-black uppercase">Register New Asset</h2>
         <button
           type="button"
           onClick={() => setIsOpen(!isOpen)}
@@ -64,7 +56,10 @@ export function CreateAssetPanel() {
               <FormFeedback state={metaState} />
               <form action={metaAction} className="mt-4 space-y-4 text-xs font-sans">
                 <div>
-                  <label htmlFor="meta_name" className="block font-heading font-bold uppercase text-ink">
+                  <label
+                    htmlFor="meta_name"
+                    className="block font-heading font-bold uppercase text-ink"
+                  >
                     Asset Name *
                   </label>
                   <input
@@ -80,7 +75,10 @@ export function CreateAssetPanel() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="meta_kind" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="meta_kind"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Kind *
                     </label>
                     <input
@@ -95,7 +93,10 @@ export function CreateAssetPanel() {
                   </div>
 
                   <div>
-                    <label htmlFor="meta_status" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="meta_status"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Status
                     </label>
                     <select
@@ -112,7 +113,10 @@ export function CreateAssetPanel() {
                 </div>
 
                 <div>
-                  <label htmlFor="meta_notes" className="block font-heading font-bold uppercase text-ink">
+                  <label
+                    htmlFor="meta_notes"
+                    className="block font-heading font-bold uppercase text-ink"
+                  >
                     Notes
                   </label>
                   <textarea
@@ -140,7 +144,10 @@ export function CreateAssetPanel() {
               <form action={extAction} className="mt-4 space-y-4 text-xs font-sans">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="ext_name" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="ext_name"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Asset Name *
                     </label>
                     <input
@@ -155,7 +162,10 @@ export function CreateAssetPanel() {
                   </div>
 
                   <div>
-                    <label htmlFor="ext_kind" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="ext_kind"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Kind *
                     </label>
                     <input
@@ -171,7 +181,10 @@ export function CreateAssetPanel() {
                 </div>
 
                 <div>
-                  <label htmlFor="externalUrl" className="block font-heading font-bold uppercase text-ink">
+                  <label
+                    htmlFor="externalUrl"
+                    className="block font-heading font-bold uppercase text-ink"
+                  >
                     External Resource URL (HTTP/HTTPS) *
                   </label>
                   <input
@@ -187,7 +200,10 @@ export function CreateAssetPanel() {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label htmlFor="label" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="label"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Label
                     </label>
                     <input
@@ -201,7 +217,10 @@ export function CreateAssetPanel() {
                   </div>
 
                   <div>
-                    <label htmlFor="format" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="format"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Format
                     </label>
                     <input
@@ -215,7 +234,10 @@ export function CreateAssetPanel() {
                   </div>
 
                   <div>
-                    <label htmlFor="sourceFilename" className="block font-heading font-bold uppercase text-ink">
+                    <label
+                      htmlFor="sourceFilename"
+                      className="block font-heading font-bold uppercase text-ink"
+                    >
                       Source Filename
                     </label>
                     <input
@@ -230,7 +252,10 @@ export function CreateAssetPanel() {
                 </div>
 
                 <div>
-                  <label htmlFor="notes" className="block font-heading font-bold uppercase text-ink">
+                  <label
+                    htmlFor="notes"
+                    className="block font-heading font-bold uppercase text-ink"
+                  >
                     Notes
                   </label>
                   <textarea

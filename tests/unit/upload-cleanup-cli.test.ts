@@ -11,7 +11,12 @@ describe("scripts/cleanup-upload-files.ts CLI Parser", () => {
   });
 
   it("parses --apply and --confirm-target", () => {
-    const parsed = parseCleanupArgs(["--apply", "--confirm-target=abcd1234abcd1234", "--limit", "50"]);
+    const parsed = parseCleanupArgs([
+      "--apply",
+      "--confirm-target=abcd1234abcd1234",
+      "--limit",
+      "50",
+    ]);
     expect(parsed.apply).toBe(true);
     expect(parsed.confirmTarget).toBe("abcd1234abcd1234");
     expect(parsed.limit).toBe(50);

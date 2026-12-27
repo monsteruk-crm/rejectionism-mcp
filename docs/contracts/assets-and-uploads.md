@@ -128,7 +128,7 @@ fail on asset pages while every other route keeps working.
 - **Query**: `format=png|webp` plus at least one of `width`/`height`, each a
   positive integer up to 4096.
 - **Authentication**: admin session cookie or `Authorization: Bearer
-  <CAMPAIGNOS_PASSWORD>`; capability upload tokens are refused and
+<CAMPAIGNOS_PASSWORD>`; capability upload tokens are refused and
   unauthenticated callers never reach the provider.
 - **Eligible sources**: attached, byte-inspected private `BLOB`
   representations with `image/png`, `image/jpeg` or `image/webp`. SVG, PDF, ZIP,

@@ -52,9 +52,7 @@ export const SUBMISSION_PAYLOAD_FIELDS = [
  * Progress/status updates (uploadProgress, status, errorMessage, fileId, …)
  * return false.
  */
-export function payloadEditRequiresNewSubmissionKey(
-  updates: Record<string, unknown>,
-): boolean {
+export function payloadEditRequiresNewSubmissionKey(updates: Record<string, unknown>): boolean {
   return SUBMISSION_PAYLOAD_FIELDS.some((field) => field in updates);
 }
 
