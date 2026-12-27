@@ -45,6 +45,13 @@ pnpm db:backfill-assets
 pnpm db:seed
 ```
 
+**Ordering.** Migration `20261227090000_asset_representation_vector_master` adds
+`AssetRepresentation.isVectorMaster`, which the deployed Prisma client selects on
+every asset read. Apply it (`pnpm db:deploy`) to the target **before** the
+deployment that contains the new client starts serving traffic, and verify it on
+a disposable database first. The migration is additive, backfills nothing, and
+does not designate any existing SVG as a vector master.
+
 ---
 
 ## Connecting AI Clients to `/api/mcp`
@@ -110,5 +117,5 @@ npx @modelcontextprotocol/inspector http://localhost:3000/api/mcp
 ```
 
 1. Open the inspector URL in your browser.
-2. Verify all 47 tools are listed (`echo`, `check_database`, plus 45 `campaign_*` tools).
+2. Verify discovery lists all 56 tools (`echo`, `check_database`, plus 54 `campaign_*` tools including the 8 memory tools and `campaign_set_asset_vector_master`). Listing tools is discovery only; invocation happens when you supply arguments.
 3. Execute `campaign_get_status` with `{}` to verify the live operational state.

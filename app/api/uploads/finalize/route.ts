@@ -28,7 +28,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const source = auth.authMode === "ADMIN_INTERNAL" ? "admin" : "public-upload";
-  const result = await finalizeUploadRequestByRequestId(auth.requestId, parsed.data, source);
+  const result = await finalizeUploadRequestByRequestId(auth.requestId, parsed.data, source, {
+    ...(auth.token ? { token: auth.token } : {}),
+  });
   if (!result.ok) {
     return serviceErrorResponse(result.error);
   }

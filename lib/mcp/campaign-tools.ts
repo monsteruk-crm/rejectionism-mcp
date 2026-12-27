@@ -21,6 +21,7 @@ import {
   createAssetRevision,
   addAssetRepresentation,
   setPrimaryAssetRepresentation,
+  setAssetVectorMaster,
   registerAsset,
   createUploadRequest,
   listUploadRequests,
@@ -75,6 +76,8 @@ import {
   CreateAssetRevisionInputSchema,
   AddAssetRepresentationInputSchema,
   SetPrimaryAssetRepresentationInputSchema,
+  SetAssetVectorMasterInputSchema,
+  GetAssetDetailInputSchema,
   CreateUploadRequestInputSchema,
   ListUploadRequestsQuerySchema,
   GetUploadRequestInputSchema,
@@ -120,6 +123,7 @@ import {
   AssetRevisionCreatedOutputSchema,
   AssetRepresentationAddedOutputSchema,
   SetPrimaryRepresentationOutputSchema,
+  SetAssetVectorMasterOutputSchema,
   ListUploadLinksOutputSchema,
   CreateUploadLinkOutputSchema,
   GetUploadLinkOutputSchema,
@@ -465,8 +469,8 @@ export function registerCampaignTools(server: McpServer) {
     {
       title: "Get Asset",
       description:
-        "Retrieve complete details of a conceptual visual asset, including all historical revisions, file/link representations, tags, and entity relationships.",
-      inputSchema: GetByIdInputSchema,
+        "Retrieve complete details of a conceptual visual asset, including all historical revisions, file/link representations, tags, and entity relationships. Optionally select the best representation for a format, purpose and pixel box, and request a resized copy path.",
+      inputSchema: GetAssetDetailInputSchema,
       outputSchema: AssetDetailDtoSchema,
       annotations: {
         readOnlyHint: true,
@@ -476,11 +480,18 @@ export function registerCampaignTools(server: McpServer) {
       },
     },
     async (args) => {
-      const res = await getAssetById(args.id);
+      const res = await getAssetById(args.id, {
+        ...(args.selection ? { selection: args.selection } : {}),
+        ...(args.derivative ? { derivative: args.derivative } : {}),
+      });
       return toMcpToolResult(
         res as any,
-        (data: any) =>
-          `Retrieved asset "${data.name}" (${data.revisions.length} revision(s), Status: ${data.status}).`,
+        (data: any) => {
+          const selection = data.selection
+            ? ` Selected ${data.selection.matchedRepresentationId ?? "no representation"}: ${data.selection.reason}`
+            : "";
+          return `Retrieved asset "${data.name}" (${data.revisions.length} revision(s), Status: ${data.status}).${selection}`;
+        },
       );
     },
   );
@@ -636,6 +647,33 @@ export function registerCampaignTools(server: McpServer) {
         res as any,
         (data: any) =>
           `Switched primary representation to ${data.primaryRepresentationId} (New Version: ${data.assetVersion}).`,
+      );
+    },
+  );
+
+  server.registerTool(
+    "campaign_set_asset_vector_master",
+    {
+      title: "Set Asset Vector Master",
+      description:
+        "Designate or clear the optional vector master of one asset revision, independently of the primary representation. Only a verified uploaded SVG can hold the role; external links stay unverified. Requires the parent expectedVersion.",
+      inputSchema: SetAssetVectorMasterInputSchema,
+      outputSchema: SetAssetVectorMasterOutputSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (args) => {
+      const res = await setAssetVectorMaster(args, "mcp");
+      return toMcpToolResult(
+        res as any,
+        (data: any) =>
+          data.vectorMasterRepresentationId
+            ? `Vector master set to ${data.vectorMasterRepresentationId} (New Version: ${data.assetVersion}).`
+            : `Vector master cleared (New Version: ${data.assetVersion}).`,
       );
     },
   );

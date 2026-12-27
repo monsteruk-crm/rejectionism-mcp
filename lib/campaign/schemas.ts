@@ -423,6 +423,9 @@ export const ListAssetsQuerySchema = z
     kind: z.string().trim().max(200).optional(),
     search: z.string().trim().max(200).optional(),
     storageType: AssetStorageTypeSchema.optional(),
+    // Optional filter: assets whose LATEST revision carries no vector master.
+    // A master on older artwork does not count. Omission keeps previous behaviour.
+    missingVectorMaster: z.boolean().optional(),
     // Assets must carry ALL listed tag slugs; an unknown slug yields zero.
     tags: z.array(TagSlugSchema).min(1).max(10).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),

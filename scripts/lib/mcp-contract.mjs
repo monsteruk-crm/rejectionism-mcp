@@ -1,9 +1,12 @@
 /**
- * Authoritative 55-tool CampaignOS MCP tool inventory and annotations. Two
- * bootstrap diagnostics plus 53 campaign tools (45 pre-memory, plus 8
+ * Authoritative 56-tool CampaignOS MCP tool inventory and annotations. Two
+ * bootstrap diagnostics plus 54 campaign tools (46 pre-memory, plus 8
  * CampaignMemory tools: campaign_remember, campaign_update_memory,
  * campaign_supersede_memory, campaign_archive_memory, campaign_get_memory,
  * campaign_list_memories, campaign_recall, campaign_get_context).
+ *
+ * campaign_set_asset_vector_master was added with the optional per-revision
+ * vector-master role; every previously published name is unchanged.
  */
 export const EXPECTED_MCP_TOOLS = [
   "echo",
@@ -28,6 +31,7 @@ export const EXPECTED_MCP_TOOLS = [
   "campaign_create_asset_revision",
   "campaign_add_asset_representation",
   "campaign_set_primary_asset_representation",
+  "campaign_set_asset_vector_master",
   "campaign_register_asset",
   "campaign_create_upload_link",
   "campaign_list_upload_links",

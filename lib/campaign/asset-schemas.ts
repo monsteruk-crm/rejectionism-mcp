@@ -127,3 +127,74 @@ export type AddAssetRepresentationInput = z.infer<typeof AddAssetRepresentationI
 export type SetPrimaryAssetRepresentationInput = z.infer<typeof SetPrimaryAssetRepresentationInputSchema>;
 export type UpdateAssetDetailInput = z.infer<typeof UpdateAssetDetailInputSchema>;
 export type AddExternalAssetInput = z.infer<typeof AddExternalAssetInputSchema>;
+
+// -------------------------------------------------------------
+// Optional vector master, format selection and derivative requests
+// (asset formats addendum, sections 2, 4 and 5)
+// -------------------------------------------------------------
+
+/**
+ * One revision may designate at most one representation as its vector master,
+ * independently of its primary. `representationId: null` clears the
+ * designation; `expectedVersion` is the parent Asset version (CAS).
+ */
+export const SetAssetVectorMasterInputSchema = z
+  .object({
+    assetRevisionId: AssetIdSchema,
+    representationId: AssetIdSchema.nullable(),
+    expectedVersion: AssetVersionSchema,
+  })
+  .strict();
+export type SetAssetVectorMasterInput = z.infer<typeof SetAssetVectorMasterInputSchema>;
+
+const BoundedPixelSchema = z.coerce.number().int().min(1, "Must be at least 1 pixel.").max(32768, "Must not exceed 32768 pixels.");
+
+/**
+ * Optional representation selection on the asset detail read. Everything is
+ * optional; omitting it preserves the previous behaviour exactly.
+ */
+export const AssetSelectionInputSchema = z
+  .object({
+    revisionId: AssetIdSchema.optional().nullable(),
+    format: AssetTextSchema.optional().nullable(),
+    width: BoundedPixelSchema.optional(),
+    height: BoundedPixelSchema.optional(),
+    purpose: AssetTextSchema.optional().nullable(),
+  })
+  .strict();
+export type AssetSelectionInput = z.infer<typeof AssetSelectionInputSchema>;
+
+const DerivativeFormatSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.enum(["png", "webp"], { message: "Format must be png or webp." }));
+
+/**
+ * Optional resized-copy request. The service validates eligibility and returns
+ * a retrieval path; the bytes are generated on demand by the authenticated
+ * derivative route, never during the read.
+ */
+export const AssetDerivativeRequestSchema = z
+  .object({
+    representationId: AssetIdSchema.optional().nullable(),
+    format: DerivativeFormatSchema,
+    width: BoundedPixelSchema.optional().nullable(),
+    height: BoundedPixelSchema.optional().nullable(),
+    fit: z.literal("inside").optional(),
+  })
+  .strict()
+  .refine((input) => input.width != null || input.height != null, {
+    message: "At least one bounded dimension (width or height) is required.",
+  });
+export type AssetDerivativeRequest = z.infer<typeof AssetDerivativeRequestSchema>;
+
+/** Asset detail read input: the existing ID plus optional selection/derivative. */
+export const GetAssetDetailInputSchema = z
+  .object({
+    id: AssetIdSchema,
+    selection: AssetSelectionInputSchema.optional(),
+    derivative: AssetDerivativeRequestSchema.optional(),
+  })
+  .strict();
+export type GetAssetDetailInput = z.infer<typeof GetAssetDetailInputSchema>;

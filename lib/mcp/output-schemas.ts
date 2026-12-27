@@ -163,6 +163,7 @@ export const RepresentationDtoSchema = z.object({
   blobPathname: z.string().nullable(),
   externalUrl: z.string().nullable(),
   isPrimary: z.boolean(),
+  isVectorMaster: z.boolean(),
   createdAt: z.string(),
   openUrl: z.string().nullable(),
   downloadUrl: z.string().nullable(),
@@ -176,6 +177,26 @@ export const RevisionDtoSchema = z.object({
   notes: z.string().nullable(),
   createdAt: z.string(),
   representations: z.array(RepresentationDtoSchema),
+  vectorMasterRepresentationId: z.string().nullable(),
+});
+
+const AssetSelectionResultSchema = z.object({
+  matchedRepresentationId: z.string().nullable(),
+  revisionId: z.string(),
+  reason: z.string(),
+  unmetPreferences: z.array(z.string()),
+  normalizedFormat: z.string().nullable(),
+  normalizedPurpose: z.string().nullable(),
+});
+
+const AssetDerivativePlanSchema = z.object({
+  representationId: z.string(),
+  format: z.enum(["png", "webp"]),
+  fit: z.literal("inside"),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  path: z.string(),
+  url: z.string().nullable(),
 });
 
 export const AssetDetailDtoSchema = z.object({
@@ -192,9 +213,12 @@ export const AssetDetailDtoSchema = z.object({
   revisions: z.array(RevisionDtoSchema),
   latestRevisionNumber: z.number().nullable(),
   primaryRepresentationId: z.string().nullable(),
+  vectorMasterRepresentationId: z.string().nullable(),
   tags: z.array(TagDtoSchema),
   relationships: z.array(RelationDtoSchema),
   legacyReferenceWarning: z.boolean(),
+  selection: AssetSelectionResultSchema.optional(),
+  derivative: AssetDerivativePlanSchema.optional(),
 });
 
 export const AssetListDtoSchema = z.object({
@@ -211,6 +235,7 @@ export const AssetListDtoSchema = z.object({
   revisionCount: z.number(),
   latestRevisionNumber: z.number().nullable(),
   primaryRepresentation: RepresentationDtoSchema.nullable(),
+  vectorMasterRepresentation: RepresentationDtoSchema.nullable(),
   storageTypes: z.array(z.enum(["BLOB", "EXTERNAL_URL"])),
   tags: z.array(z.string()),
   legacyReferenceWarning: z.boolean(),
@@ -238,6 +263,13 @@ export const SetPrimaryRepresentationOutputSchema = z.object({
   assetVersion: z.number(),
   assetRevisionId: z.string(),
   primaryRepresentationId: z.string(),
+});
+
+export const SetAssetVectorMasterOutputSchema = z.object({
+  assetId: z.string(),
+  assetVersion: z.number(),
+  assetRevisionId: z.string(),
+  vectorMasterRepresentationId: z.string().nullable(),
 });
 
 export const UploadRequestDtoSchema = z.object({

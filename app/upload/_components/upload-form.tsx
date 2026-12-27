@@ -13,7 +13,12 @@ import {
   UploadFileStatusDto,
 } from "@/lib/uploads/client-contract";
 import { isAllowedMimeType } from "@/lib/uploads/file-policy";
-import { saveUploadDraft, loadUploadDraft, clearUploadDraft } from "@/lib/uploads/draft";
+import {
+  saveUploadDraft,
+  loadUploadDraft,
+  clearUploadDraft,
+  payloadEditRequiresNewSubmissionKey,
+} from "@/lib/uploads/draft";
 
 interface UploadFormProps {
   uploadToken?: string;
@@ -195,6 +200,12 @@ export function UploadForm({
   }, [items, activeSessionKey, completedReceipt]);
 
   const updateItem = useCallback((clientItemId: string, updates: Partial<ClientUploadItem>) => {
+    // A payload edit invalidates a frozen submission key: the next attempt must
+    // hash a new payload under a new key. Transport-state updates (status,
+    // progress, verification metadata) keep the key for identical retries.
+    if (payloadEditRequiresNewSubmissionKey(updates as Record<string, unknown>)) {
+      submissionKeyRef.current = null;
+    }
     setItems((prev) =>
       prev.map((item) => (item.clientItemId === clientItemId ? ({ ...item, ...updates } as ClientUploadItem) : item)),
     );
@@ -232,6 +243,7 @@ export function UploadForm({
     }
 
     if (newItems.length > 0) {
+      submissionKeyRef.current = null;
       setItems((prev) => [...prev, ...newItems]);
       for (const item of newItems) {
         processFileUpload(item, item.format || "image/png");
@@ -361,6 +373,7 @@ export function UploadForm({
       format: "",
       status: "IDLE",
     };
+    submissionKeyRef.current = null;
     setItems((prev) => [...prev, newItem]);
   };
 
@@ -370,6 +383,7 @@ export function UploadForm({
       alert("Cannot remove a file while upload is in progress.");
       return;
     }
+    submissionKeyRef.current = null;
     setItems((prev) => prev.filter((i) => i.clientItemId !== clientItemId));
   };
 
@@ -382,15 +396,12 @@ export function UploadForm({
     });
 
   const handleFinalize = async () => {
-    if (!allFilesVerified || isSubmittingFinalize) return;
+    if (!allFilesVerified || isSubmittingFinalize || activeTransfers > 0) return;
 
-    // Check if any item is not verified
-    const unverifiedCount = items.filter((i) => (i.type === "FILE" && i.status !== "VERIFIED") || (i.type === "EXTERNAL_URL" && !i.externalUrl.trim().startsWith("http"))).length;
-    if (unverifiedCount > 0) {
-      const confirmed = confirm(`You have ${unverifiedCount} unverified or incomplete item(s). Exclude them and proceed with only verified items?`);
-      if (!confirmed) return;
-    }
-
+    // Rows are never dropped implicitly: finalize stays disabled until every
+    // selected FILE is VERIFIED and every external row has a usable URL. The
+    // contributor removes a failed row explicitly, which also renews the
+    // submission key because the payload changed.
     setIsSubmittingFinalize(true);
     setFinalizeError(null);
 

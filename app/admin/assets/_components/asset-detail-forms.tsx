@@ -7,6 +7,7 @@ import {
   createAssetRevisionAction,
   addAssetRepresentationAction,
   setPrimaryAssetRepresentationAction,
+  setAssetVectorMasterAction,
 } from "../actions";
 import { FormFeedback } from "../../_components/form-feedback";
 
@@ -330,6 +331,45 @@ export function SetPrimaryButton(props: {
           className="border border-ink bg-cream px-2 py-0.5 font-heading text-[10px] font-bold uppercase tracking-wider text-ink hover:bg-ink hover:text-cream disabled:opacity-50"
         >
           {isPending ? "Updating..." : "Make Primary"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/**
+ * Optional vector-master control, independent of primary selection.
+ * `representationId: null` clears the designation. Only verified uploaded SVGs
+ * render the "set" variant; the server enforces the same rule.
+ */
+export function SetVectorMasterButton(props: {
+  assetId: string;
+  assetRevisionId: string;
+  representationId: string | null;
+  version: number;
+  mode: "set" | "clear";
+}) {
+  const [state, formAction, isPending] = useActionState(setAssetVectorMasterAction, null);
+
+  return (
+    <div>
+      <FormFeedback state={state} />
+      <form action={formAction}>
+        <input type="hidden" name="assetId" value={props.assetId} />
+        <input type="hidden" name="assetRevisionId" value={props.assetRevisionId} />
+        <input type="hidden" name="representationId" value={props.representationId ?? ""} />
+        <input type="hidden" name="expectedVersion" value={props.version} />
+
+        <button
+          type="submit"
+          disabled={isPending}
+          className="border border-ink bg-cream px-2 py-0.5 font-heading text-[10px] font-bold uppercase tracking-wider text-ink hover:bg-ink hover:text-cream disabled:opacity-50"
+        >
+          {isPending
+            ? "Updating..."
+            : props.mode === "set"
+              ? "Set Vector Master"
+              : "Clear Vector Master"}
         </button>
       </form>
     </div>

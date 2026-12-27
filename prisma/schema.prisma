@@ -280,6 +280,7 @@ model AssetRepresentation {
   blobPathname    String?          @unique
   externalUrl     String?
   isPrimary       Boolean          @default(false)
+  isVectorMaster  Boolean          @default(false)
   uploadFileId    String?          @unique
   uploadRequestId String?
   legacyAssetId   String?          @unique
@@ -290,6 +291,7 @@ model AssetRepresentation {
   legacyAsset     Asset?           @relation("LegacyAssetRepresentation", fields: [legacyAssetId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([assetRevisionId, createdAt])
+  @@index([assetRevisionId, isVectorMaster])
   @@index([storageType])
   @@index([uploadRequestId])
 }

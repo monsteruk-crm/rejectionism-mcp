@@ -29,6 +29,35 @@ export interface UploadDraftState {
 
 const STORAGE_PREFIX = "campaignos_upload_draft_";
 
+/**
+ * Fields that participate in the frozen finalization payload hash. Editing any
+ * of them during an unsubmitted request requires a new submissionKey; status
+ * and progress fields are transport state and must never renew the key.
+ */
+export const SUBMISSION_PAYLOAD_FIELDS = [
+  "clientItemId",
+  "type",
+  "name",
+  "kind",
+  "notes",
+  "label",
+  "variant",
+  "format",
+  "externalUrl",
+] as const;
+
+/**
+ * Returns true when an edit changes the finalization payload, so a previously
+ * frozen submissionKey must be discarded and regenerated on the next attempt.
+ * Progress/status updates (uploadProgress, status, errorMessage, fileId, …)
+ * return false.
+ */
+export function payloadEditRequiresNewSubmissionKey(
+  updates: Record<string, unknown>,
+): boolean {
+  return SUBMISSION_PAYLOAD_FIELDS.some((field) => field in updates);
+}
+
 export function saveUploadDraft(requestId: string, draft: UploadDraftState): void {
   if (typeof window === "undefined" || !requestId) return;
   try {

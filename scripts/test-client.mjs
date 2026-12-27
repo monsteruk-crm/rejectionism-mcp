@@ -2,6 +2,18 @@ import "./lib/environment.mjs";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { z } from "zod";
 import { EXPECTED_MCP_TOOLS } from "./lib/mcp-contract.mjs";
+import {
+  SmokeCheckError,
+  buildDetailChecks,
+  categorizeFailure,
+  formatCheckFailed,
+  formatCheckPassed,
+  formatCheckSkipped,
+  formatSummary,
+  resolveIdAtPath,
+  safeEndpointPath,
+  validateToolCatalogue,
+} from "./lib/smoke-report.mjs";
 
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
 
@@ -118,25 +130,37 @@ const requiredResultSchemas = {
     .passthrough(),
 };
 
-function validateToolResult(toolName, result) {
+/**
+ * Detail reads validate identity and shape only. They never print payload data.
+ */
+function validateToolResult(toolName, result, expectedId, idPath) {
   if (result.isError) {
-    throw new Error(`${toolName} returned an error: ${JSON.stringify(result.content)}`);
+    throw new SmokeCheckError("TOOL_RESULT_ERROR");
   }
 
-  textContentSchema.parse(result.content);
-  if (requiredResultSchemas[toolName]) {
-    requiredResultSchemas[toolName].parse(result.structuredContent);
+  try {
+    textContentSchema.parse(result.content);
+    if (requiredResultSchemas[toolName]) {
+      requiredResultSchemas[toolName].parse(result.structuredContent);
+    }
+    if (typeof expectedId === "string") {
+      if (resolveIdAtPath(result.structuredContent, idPath) !== expectedId) {
+        throw new SmokeCheckError("SCHEMA_VALIDATION");
+      }
+    }
+  } catch {
+    throw new SmokeCheckError("SCHEMA_VALIDATION");
   }
 }
 
 async function main() {
   console.log(`=== Rejectionism CampaignOS MCP Smoke Test ===`);
-  console.log(`Target origin:   ${origin}`);
-  console.log(`Endpoint path:   ${endpointPath}`);
+  console.log(`Target path:     ${safeEndpointPath(endpointPath)}`);
   console.log(`Test write ops:  ${allowWrites ? "ENABLED" : "DISABLED (read-only mode)"}`);
 
   if (allowWrites && !disposableDatabase) {
-    throw new Error(
+    throw new SmokeCheckError(
+      "WRITE_BLOCKED",
       "--test-writes requires --disposable-database so smoke records cannot pollute persistent data.",
     );
   }
@@ -156,27 +180,23 @@ async function main() {
   });
 
   const failures = [];
+  const skips = [];
+  let passed = 0;
 
   try {
-    console.log(`\n1. Connecting to ${endpoint.toString()}...`);
+    console.log(`Connecting to ${safeEndpointPath(endpointPath)}...`);
     await client.connect(transport);
-    console.log("   Connected successfully.");
 
-    console.log("\n2. Listing and validating available tools...");
+    console.log("Listing and validating available tools...");
     const { tools } = await client.listTools();
-    const toolNames = tools.map((t) => t.name).sort();
-    const expectedSorted = [...EXPECTED_MCP_TOOLS].sort();
-
-    console.log(`   Registered tools (${toolNames.length}):`, toolNames.join(", "));
-
-    if (toolNames.length !== expectedSorted.length) {
-      failures.push(`Expected exactly ${expectedSorted.length} tools, but found ${toolNames.length}`);
+    const catalogueFailures = validateToolCatalogue(tools, EXPECTED_MCP_TOOLS);
+    for (const failure of catalogueFailures) {
+      console.error(`   ✗ catalogue outcome=failed category=${categorizeFailure(failure)}`);
+      failures.push(failure);
     }
-
-    for (const expected of expectedSorted) {
-      if (!toolNames.includes(expected)) {
-        failures.push(`Required MCP tool '${expected}' is missing from endpoint.`);
-      }
+    if (catalogueFailures.length === 0) {
+      passed += 1;
+      console.log(`   ✓ catalogue outcome=passed tools=${tools.length}`);
     }
 
     const readChecks = [
@@ -196,7 +216,8 @@ async function main() {
       { name: "campaign_activity_feed", args: { limit: 5 } },
     ];
 
-    console.log(`\n3. Executing read family checks (${readChecks.length} families)...`);
+    console.log(`Executing read family checks (${readChecks.length})...`);
+    const listResults = {};
     for (const check of readChecks) {
       try {
         const res = await client.callTool({
@@ -204,15 +225,41 @@ async function main() {
           arguments: check.args,
         });
         validateToolResult(check.name, res);
-        console.log(`   ✓ ${check.name} passed:`, res.content?.[0]?.text?.slice(0, 80));
+        if (requiredResultSchemas[check.name] && check.name.startsWith("campaign_list_")) {
+          listResults[check.name] = res.structuredContent ?? null;
+        }
+        passed += 1;
+        console.log(formatCheckPassed(check.name));
       } catch (err) {
-        console.error(`   ✗ ${check.name} failed:`, err.message || err);
-        failures.push(`${check.name}: ${err.message || String(err)}`);
+        const category = categorizeFailure(err);
+        failures.push(`${check.name}: ${category}`);
+        console.error(formatCheckFailed(check.name, category));
+      }
+    }
+
+    // Detail reads reuse IDs from successful lists; empty or unavailable lists
+    // are explicit SKIPs, never passes.
+    const { checks: detailChecks, skips: detailSkips } = buildDetailChecks(listResults);
+    console.log(`Executing detail read checks (${detailChecks.length}, skipped ${detailSkips.length})...`);
+    for (const skip of detailSkips) {
+      skips.push(`${skip.tool}: ${skip.reason}`);
+      console.log(formatCheckSkipped(skip.tool, skip.reason));
+    }
+    for (const check of detailChecks) {
+      try {
+        const res = await client.callTool({ name: check.tool, arguments: check.args });
+        validateToolResult(check.tool, res, check.expectedId, check.idPath);
+        passed += 1;
+        console.log(formatCheckPassed(check.tool));
+      } catch (err) {
+        const category = categorizeFailure(err);
+        failures.push(`${check.tool}: ${category}`);
+        console.error(formatCheckFailed(check.tool, category));
       }
     }
 
     if (allowWrites) {
-      console.log("\n4. Testing write operation 'campaign_create_work_item'...");
+      console.log("Testing write operation 'campaign_create_work_item'...");
       try {
         const createResult = await client.callTool({
           name: "campaign_create_work_item",
@@ -226,33 +273,45 @@ async function main() {
         });
 
         if (createResult.isError) {
-          throw new Error(`Write operation failed: ${createResult.content?.[0]?.text}`);
+          throw new SmokeCheckError("TOOL_RESULT_ERROR");
         }
-        textContentSchema.parse(createResult.content);
-        z.object({ id: z.string(), version: z.literal(1) })
-          .passthrough()
-          .parse(createResult.structuredContent);
-        console.log("   ✓ Write operation passed:", createResult.content?.[0]?.text);
+        try {
+          textContentSchema.parse(createResult.content);
+          z.object({ id: z.string(), version: z.literal(1) })
+            .passthrough()
+            .parse(createResult.structuredContent);
+        } catch {
+          throw new SmokeCheckError("SCHEMA_VALIDATION");
+        }
+        passed += 1;
+        console.log(formatCheckPassed("campaign_create_work_item"));
       } catch (err) {
-        failures.push(`Write operation: ${err.message || String(err)}`);
+        const category = categorizeFailure(err);
+        failures.push(`campaign_create_work_item: ${category}`);
+        console.error(formatCheckFailed("campaign_create_work_item", category));
       }
     }
 
+    console.log(`\n${formatSummary({ passed, failed: failures.length, skipped: skips.length })}`);
     if (failures.length > 0) {
-      console.error(`\nSmoke test finished with ${failures.length} failure(s):`);
-      for (const f of failures) {
-        console.error(` - ${f}`);
-      }
+      console.error(`Smoke test finished with ${failures.length} failure(s).`);
       process.exitCode = 1;
     } else {
-      console.log("\nAll smoke test assertions completed successfully.");
+      console.log("All smoke test assertions completed successfully.");
     }
+  } catch (error) {
+    const category = categorizeFailure(error);
+    failures.push(`connection: ${category}`);
+    console.error(`\n${formatCheckFailed("connection", category)}`);
+    console.error(formatSummary({ passed, failed: failures.length, skipped: skips.length }));
+    process.exitCode = 1;
   } finally {
     await client.close();
   }
 }
 
 main().catch((error) => {
-  console.error("\nSmoke test failed with error:", error.message || error);
+  const category = categorizeFailure(error);
+  console.error(`Smoke test failed category=${category}`);
   process.exitCode = 1;
 });

@@ -11,7 +11,7 @@ The operational headquarters for **REJECTIONISM**, the satirical art movement bu
 - [Documentation Index](docs/00-index.md)
 - [Current Project Status](docs/STATUS.md)
 - [Project Architecture & Context](docs/PROJECT-CONTEXT.md)
-- [MCP Tools Contract (55 Tools)](docs/contracts/mcp-tools.md)
+- [MCP Tools Contract (56 Tools)](docs/contracts/mcp-tools.md)
 - [Assets and Uploads Contract](docs/contracts/assets-and-uploads.md)
 - [Asset Storage & Blob Runbook](docs/runbooks/asset-storage.md)
 - [Backup and Disaster Recovery Runbook](docs/runbooks/backup-restore.md)
@@ -30,14 +30,14 @@ CampaignOS exposes two primary interfaces powered by the same shared server-only
 1. **Admin Web Interface (`/admin`)**:
    - Operations Command Dashboard (Now, Next, Blocked, Missing Assets, Websites, Decisions, Activity feed).
    - Filterable Visual Asset Library (`/admin/assets`) with raster previews, format placeholders, and storage badges.
-   - Asset Revisions & Representations management (`/admin/assets/[id]`) with primary representation switcher and external URL appends.
+   - Asset Revisions & Representations management (`/admin/assets/[id]`) with primary representation switcher, external URL appends, revision-targeted "Add format or size", and an optional vector-master designation independent of primary.
    - Single-use capability Upload Links management (`/admin/upload-links`) with one-time raw link display and regeneration.
    - Admin Bulk Ingestion (`/admin/assets/upload`) with grouping mode selection and direct multi-row Blob uploads.
    - Global Search (`/admin/search`) across all 8 registers and polymorphic tag associations.
    - Management screens for Work Items, Canon, Decisions, Websites, Content Pieces, Contacts, and CampaignMemory (`/admin/memory`).
 
 2. **Remote MCP Server (`/api/mcp` and legacy `/mcp`)**:
-   - Stateless Model Context Protocol endpoint exposing 55 tools across all registers, diagnostics, uploads, relationships, tags, search, and the durable cross-tool `CampaignMemory` (remember / update / supersede / archive / get / list / recall / get-context).
+   - Stateless Model Context Protocol endpoint exposing 56 tools across all registers, diagnostics, uploads, relationships, tags, search, asset format selection/vector masters, and the durable cross-tool `CampaignMemory` (remember / update / supersede / archive / get / list / recall / get-context).
 
 3. **Public Upload Portal (`/upload/[token]`)**:
    - Capability-authorized, unauthenticated contributor submission page with real-time Blob uploads, server-side format/dimension verification, and atomic finalization.

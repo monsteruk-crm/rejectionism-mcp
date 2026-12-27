@@ -166,21 +166,31 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 
 ## 3. MCP Server Acceptance Scenarios
 
+Two different checks are involved and must be reported separately:
+
+- **Discovery** — `tools/list` returns the complete inventory. The contract inventory is **56 tools** (2 diagnostics + 54 `campaign_*`, including the 8 memory tools and `campaign_set_asset_vector_master`). Each entry needs an input schema, an output schema, and boolean annotations.
+- **Invocations** — the smoke client executes a selected set of read families plus detail reads for any list that returned an ID. It never invokes all 56 tools.
+
 ### Option A: Testing with `scripts/test-client.mjs`
 ```bash
-# 1. Unauthenticated rejection (must return HTTP 401)
+# 1. Unauthenticated rejection (must return HTTP 401 on each path)
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/mcp
-# Expected: 401
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/mcp
+# Expected: 401 for each
 
-# 2. Run read-only protocol smoke test against canonical /api/mcp
-CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://localhost:3000
+# 2. Read-only smoke against canonical /api/mcp (explicit path)
+CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://localhost:3000 --path=/api/mcp
 
-# 3. Run read-only protocol smoke test against legacy /mcp
+# 3. Read-only smoke against legacy /mcp (explicit path)
 CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://localhost:3000 --path=/mcp
 
-# 4. Opt-in write test against disposable target only
-CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://localhost:3000 --test-writes --disposable-database
+# 4. Opt-in write test against a disposable database-backed server only
+CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://localhost:3000 --path=/api/mcp --test-writes --disposable-database
 ```
+
+The client prints only tool names, the normalized endpoint path, outcome, and fixed failure categories; it never prints payloads, tokens, or raw transport errors. Detail reads that cannot run because a list is empty are reported as `outcome=skipped` — a skip is not a pass.
+
+Discovery is not invocation. `campaign_set_asset_vector_master` is a mutation and is **not** exercised by the default read-only smoke run; verify it through A3/A6 below or with `--test-writes` on a disposable database.
 
 ---
 
@@ -194,7 +204,7 @@ CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://loca
    - In the MCP Inspector UI, add header: `Authorization: Bearer <CAMPAIGNOS_PASSWORD>`.
 3. **Verify Tool Inventory**:
    - Click **List Tools**.
-   - Verify all 47 tools are registered matching the contract.
+   - Verify discovery returns all 56 tools matching [the MCP tools contract](../contracts/mcp-tools.md). Discovery is not an invocation: only the tools whose arguments you actually supply are executed.
 4. **Execute Sample Tool Calls**:
    - `campaign_list_work_items` with `{}` -> returns structured list of items and total count.
    - `campaign_search` with `{"query": "Rejectionism"}` -> returns structured search results.
@@ -204,7 +214,129 @@ CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://loca
 
 ---
 
-## 4. Abandoned File Cleanup CLI
+## 4. Asset Format Acceptance Script (A1–A6)
+
+**Status: NOT RUN.** These cases were authored during the asset-formats implementation pass and have not been executed by it. Run them on the authorized operational database and approved private Blob store, using only uniquely prefixed synthetic records (for example `af-<yyyymmdd>-a1-logo`).
+
+Prerequisites:
+
+- Migration `20261227090000_asset_representation_vector_master` applied (`pnpm db:deploy`). A build containing the new Prisma client selects `isVectorMaster`, so it must not be served against an unmigrated database.
+- `pnpm dev` running at `http://localhost:3000`, `CAMPAIGNOS_PASSWORD` and `BLOB_READ_WRITE_TOKEN` configured.
+- Fixtures ready: transparent 2048×2048 PNG, 512×512 PNG, 256×256 WebP, a real `image/svg+xml` document, optional small PDF, plus a PNG renamed to `.svg` for the rejection check.
+- Record every ID, version and SHA-256 digest you observe. Never print capability tokens or passwords.
+
+MCP arguments below are pasted into MCP Inspector (**List Tools** → select tool → JSON arguments) or issued by an equivalent authenticated Streamable HTTP client against `/api/mcp`. Every call carries `Authorization: Bearer $CAMPAIGNOS_PASSWORD`.
+
+### A1 — PNG-only asset is creatable and approvable
+
+1. `/admin/assets/upload` → **Separate New Assets** → upload the 2048×2048 PNG (label `Master`, variant `Web`). Start the session and finalize.
+2. Open the created asset at `/admin/assets/<assetId>`.
+   - Expected: revision 1, one `BLOB` `png` representation, `2048 × 2048`, human-readable size, **Primary**, no vector badge, no approval warning.
+3. Record the asset ID, revision ID, representation ID, `version`, and the digest from the authenticated download (`/api/assets/representations/<representationId>/file?download=1`).
+4. `campaign_update_asset`:
+   ```json
+   { "id": "<assetId>", "expectedVersion": 1, "changes": { "status": "APPROVED" } }
+   ```
+   Expected: succeeds. A single PNG is sufficient; nothing requires a vector master, variant, or second format.
+5. `campaign_get_asset`:
+   ```json
+   { "id": "<assetId>" }
+   ```
+   Expected: `vectorMasterRepresentationId: null`, one revision, one representation, `selection`/`derivative` absent.
+6. `campaign_list_assets`:
+   ```json
+   { "missingVectorMaster": true, "search": "af-" }
+   ```
+   Expected: the asset appears, and `total` reflects the filtered set (the predicate is applied before pagination).
+
+### A2 — Late formats and sizes append to the unchanged revision
+
+1. On `/admin/assets/<assetId>`, click **Add format or size** on revision 1.
+   - Expected: `/admin/assets/upload?assetId=<assetId>&revisionId=<revisionId>` opens with grouping fixed to **Representations of One Revision**, a visible **Target for this upload** panel naming the asset and revision, and no contributor link generated.
+2. Upload the 512×512 PNG (label `Website`, variant `Website`) and the 256×256 WebP (label `Social`, variant `Social Card`) in one session. Finalize.
+3. Reload the detail page.
+   - Expected: revision ID unchanged, representation count +2, labels/dimensions/purposes/size correct, original PNG still **Primary**, original digest unchanged.
+4. Open a **fresh private window** (no admin session). Create a revision-targeted contributor link:
+   ```json
+   { "title": "af-<date>-a2 late svg", "targetAssetId": "<assetId>", "targetRevisionId": "<revisionId>", "maxItems": 1, "expiresInDays": 1 }
+   ```
+   Expected: a one-time `http://localhost:3000/upload/<token>` URL; open it, submit the SVG (and optionally the print PDF).
+5. Reload the detail page.
+   - Expected: same revision ID, SVG present with `Scalable` for dimensions and **◆ Vector Master** *not* set automatically; asset status follows the existing append policy (`APPROVED` → `DRAFT` is acceptable and expected when a new pending representation is appended).
+
+### A3 — Vector master is independent of primary
+
+1. On the SVG row, activate **Set vector master** (keyboard: Tab to the control, Enter/Space to submit).
+   - Expected: pending state, then the badge moves to the SVG; the primary marker does not move; asset `version` +1.
+2. `campaign_get_asset` `{ "id": "<assetId>" }`
+   - Expected: `revisions[0].vectorMasterRepresentationId` = SVG ID, the SVG representation has `isVectorMaster: true`, `primaryRepresentationId` still the PNG/WebP primary.
+3. `campaign_list_assets` `{ "missingVectorMaster": true, "search": "af-" }`
+   - Expected: the asset is excluded.
+4. Move the primary with MCP:
+   ```json
+   { "representationId": "<socialWebpId>", "expectedVersion": <currentVersion> }
+   ```
+   via `campaign_set_primary_asset_representation`; reload Admin.
+   - Expected: primary marker moves; vector badge stays on the SVG.
+5. Both roles on one row: set the vector master to the row that is currently primary, or set primary to the SVG. Expected: one row shows both **Primary** and **◆ Vector Master**; `isPrimary` and `isVectorMaster` are independent flags.
+6. Clear and restore:
+   ```json
+   { "assetRevisionId": "<revisionId>", "representationId": null, "expectedVersion": <currentVersion> }
+   ```
+   Expected: badge removed, version +1, asset returns to the `missingVectorMaster` set. Re-run the identical call unchanged → response reports the **same** `assetVersion`, and neither a version bump nor a new `ASSET_VECTOR_MASTER_CHANGED` Activity row appears (the output has no `changed` flag).
+7. Eligibility and privacy:
+   - Append an external URL ending in `.svg` to the same revision, then attempt `campaign_set_asset_vector_master` with it → expected `VALIDATION_ERROR` (external references are unverified).
+   - `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/assets/representations/<representationId>/file` → expected `401`.
+
+### A4 — Selection and resized copies
+
+1. Purpose-based selection:
+   ```json
+   { "id": "<assetId>", "selection": { "format": "webp", "purpose": "Social Card" } }
+   ```
+   Expected: `selection.matchedRepresentationId` = social WebP; `reason` cites the exact purpose match; `unmetPreferences` empty.
+2. Dimension-based selection:
+   ```json
+   { "id": "<assetId>", "selection": { "format": "png", "width": 512, "height": 512, "purpose": "Website" } }
+   ```
+   Expected: website PNG, exact dimensions.
+3. Unavailable format:
+   ```json
+   { "id": "<assetId>", "selection": { "format": "pdf" } }
+   ```
+   Expected when no PDF exists: `matchedRepresentationId: null`, a no-match `reason`, `unmetPreferences` naming the format. No silent fallback to another format.
+4. Derivative advertisement, then retrieval:
+   ```json
+   { "id": "<assetId>", "derivative": { "format": "webp", "width": 256, "representationId": "<socialWebpId>" } }
+   ```
+   ```bash
+   curl -fsS -H "Authorization: Bearer $CAMPAIGNOS_PASSWORD" \
+     "http://localhost:3000/api/assets/representations/<socialWebpId>/derivative?format=webp&width=256" \
+     --output /tmp/af-a4-256.webp
+   ```
+   Expected: `derivative.fit: "inside"`, HTTP 200, `Content-Type: image/webp`, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`, a safe attachment filename, and a decoded 256×256 WebP with transparency preserved. The advertised path alone generates nothing.
+5. Non-square box: request `format=png&width=100&height=50` from the 512×512 PNG → decoded 50×50 (fitted inside, never cropped or enlarged). Request `format=png&width=1024` from the 256 WebP → 256-wide result (no upscaling).
+6. Bounds: `width=5000` and `format=jpeg` → HTTP 400 `VALIDATION_ERROR`; explicit SVG source → HTTP 422; an external-URL representation → HTTP 422.
+7. Prove no persistence: `campaign_get_asset` again → representation count, IDs, digests, `version` and Activity feed unchanged; no `derivative` files exist in Blob.
+
+### A5 — Separate PNG-only asset keeps working from both channels
+
+1. Create a second asset with one PNG only and leave it `DRAFT`; do not add a vector master, variant, or extra format.
+2. Admin: list `/admin/assets`, open detail, download the file, switch primary (single representation → no-op), verify no completeness error or approval warning about the missing master.
+3. MCP: `campaign_get_asset`, `campaign_list_assets` with `{ "missingVectorMaster": true }`, and a download via the advertised `downloadUrl` all succeed. A PNG-only asset is a normal asset, never an incomplete one.
+
+### A6 — Concurrency, conflicts, and residual records
+
+1. Stale version: submit `campaign_set_asset_vector_master` with an outdated `expectedVersion` → `VERSION_CONFLICT`; in Admin the same stale state shows the conflict review with the draft preserved.
+2. Cross-revision mismatch: pass revision 1's `assetRevisionId` with revision 2's `representationId` → `VALIDATION_ERROR` (`TARGET_MISMATCH`); no write occurs.
+3. Duplicate click/retry: submit the same designation twice → second call performs no version bump and writes no Activity.
+4. Disguised file: upload the PNG renamed to `.svg` → `UPLOAD_FILE_REJECTED`; it is never eligible as a vector master.
+5. Denied contributor access: `GET /api/assets/representations/<representationId>/file` with an `Authorization: Upload <token>` capability → 401; capability tokens cannot read files.
+6. Latest vs older artwork: create revision 2 on the fixture asset with a single PNG → `campaign_list_assets { "missingVectorMaster": true }` includes the asset even though revision 1 holds an SVG master. `campaign_list_assets { "missingVectorMaster": false }` excludes it.
+7. Ergonomics: complete one vector set/clear cycle using only the keyboard, and inspect the detail page at a 390 px viewport — no clipped controls, no horizontal scrolling.
+8. Record every residual asset, revision, representation, upload link, and Activity row created. Revoke test capability links with `campaign_revoke_upload_link` `{ "id": "<uploadRequestId>" }` once authorized; never print tokens.
+
+## 5. Abandoned File Cleanup CLI
 
 1. **Dry-Run Mode (Default)**:
    ```bash
@@ -219,7 +351,7 @@ CAMPAIGNOS_PASSWORD="<your-configured-password>" pnpm test:client -- http://loca
 
 ---
 
-## 5. End-to-End Human Acceptance Walkthrough
+## 6. End-to-End Human Acceptance Walkthrough
 
 Execute the following sequential scenario using disposable test fixtures:
 
@@ -236,12 +368,12 @@ Execute the following sequential scenario using disposable test fixtures:
 
 ---
 
-## 6. Summary Checklist for Release Verification
+## 7. Summary Checklist for Release Verification
 
 - [ ] `pnpm db:validate` — Prisma schema is valid.
 - [ ] `pnpm type-check` — Strict TypeScript compilation passes with 0 errors.
 - [ ] `pnpm test` — All unit tests pass.
 - [ ] `pnpm test:integration` — Integration tests pass against disposable PostgreSQL (`TEST_MCP_PRISMA_DATABASE_URL`).
-- [ ] `pnpm test:client -- http://localhost:3000` — MCP smoke client reads succeed on `/api/mcp` and `/mcp` across all 47 tools.
-- [ ] Browser Acceptance Scenarios 1–7 and End-to-End Walkthrough complete without errors.
+- [ ] `pnpm test:client -- http://localhost:3000 --path=/api/mcp` and `... --path=/mcp` — discovery returns 56 tools on each path and the selected read/detail invocations pass (SKIPs recorded separately).
+- [ ] Browser Acceptance Scenarios 1–7, the A1–A6 asset format script, and the End-to-End Walkthrough complete without errors.
 - [ ] `git --no-pager diff --check` — No merge markers, trailing whitespace, or uncommitted secrets.

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminServiceError } from "../../_components/service-error";
 import { getAssetById, listActivity } from "@/lib/campaign";
+import { isExternalHttpUrl } from "@/lib/campaign/external-url";
 import { StatusBadge } from "../../_components/badge";
 import { EntityConnections } from "../../_components/entity-connections";
 import {
@@ -11,6 +12,7 @@ import {
   CreateRevisionForm,
   AddRepresentationForm,
   SetPrimaryButton,
+  SetVectorMasterButton,
 } from "../_components/asset-detail-forms";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,11 @@ function formatBytes(bytes: number | null): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function isVectorMime(mime: string | null, format: string | null): boolean {
+  if (mime === "image/svg+xml") return true;
+  return typeof format === "string" && format.trim().toLowerCase() === "svg";
 }
 
 function isRasterMime(mime: string | null): boolean {
@@ -46,6 +53,13 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
   }
 
   const asset = result.data;
+
+  // Pre-migration rows may hold an invalid legacy URL. It stays in the column,
+  // is never turned into a link, and is labelled rather than silently trusted.
+  const legacyUrlIsInvalid =
+    typeof asset.url === "string" &&
+    asset.url.trim().length > 0 &&
+    !isExternalHttpUrl(asset.url);
 
   // Load audit activities for this asset
   const activityRes = await listActivity({ entityType: "ASSET", limit: 30 });
@@ -171,9 +185,17 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                     <span className="font-heading text-sm font-bold text-ink">{rev.label}</span>
                   )}
                 </div>
-                <span className="font-mono text-xs text-ink/60">
-                  Created {new Date(rev.createdAt).toLocaleString()}
-                </span>
+                <div className="flex items-center gap-3">
+                  <Link
+                    href={`/admin/assets/upload?assetId=${encodeURIComponent(asset.id)}&revisionId=${encodeURIComponent(rev.id)}`}
+                    className="border border-ink bg-ink px-2.5 py-1 font-heading text-[10px] font-bold uppercase tracking-wider text-cream hover:bg-rejection-red"
+                  >
+                    Add format or size
+                  </Link>
+                  <span className="font-mono text-xs text-ink/60">
+                    Created {new Date(rev.createdAt).toLocaleString()}
+                  </span>
+                </div>
               </div>
 
               {rev.notes && (
@@ -242,6 +264,12 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                                   version={asset.version}
                                 />
                               )}
+
+                              {rep.isVectorMaster && (
+                                <span className="border border-ink bg-ink px-2 py-0.5 font-heading text-[10px] font-bold uppercase text-cream">
+                                  ◆ Vector Master
+                                </span>
+                              )}
                             </div>
 
                             <p className="font-heading text-sm font-bold text-ink">
@@ -259,11 +287,15 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                                   <span className="font-bold">Size:</span> {formatBytes(rep.byteSize)}
                                 </p>
                               )}
-                              {rep.width && rep.height && (
+                              {rep.width && rep.height ? (
                                 <p>
                                   <span className="font-bold">Dim:</span> {rep.width}×{rep.height}
                                 </p>
-                              )}
+                              ) : isVectorMime(rep.mimeType, rep.format) ? (
+                                <p>
+                                  <span className="font-bold">Dim:</span> Scalable
+                                </p>
+                              ) : null}
                               {rep.format && (
                                 <p>
                                   <span className="font-bold">Format:</span> {rep.format}
@@ -271,7 +303,7 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                               )}
                               {rep.variant && (
                                 <p>
-                                  <span className="font-bold">Variant:</span> {rep.variant}
+                                  <span className="font-bold">Purpose:</span> {rep.variant}
                                 </p>
                               )}
                               {rep.mimeType && (
@@ -310,6 +342,26 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
                                 >
                                   Download File
                                 </a>
+                              )}
+                              {rep.isVectorMaster ? (
+                                <SetVectorMasterButton
+                                  assetId={asset.id}
+                                  assetRevisionId={rev.id}
+                                  representationId={null}
+                                  version={asset.version}
+                                  mode="clear"
+                                />
+                              ) : (
+                                rep.storageType === "BLOB" &&
+                                rep.mimeType === "image/svg+xml" && (
+                                  <SetVectorMasterButton
+                                    assetId={asset.id}
+                                    assetRevisionId={rev.id}
+                                    representationId={rep.id}
+                                    version={asset.version}
+                                    mode="set"
+                                  />
+                                )
                               )}
                             </div>
                           </div>
@@ -351,6 +403,12 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
               <div>
                 <span className="font-bold">Legacy URL String:</span>
                 <p className="mt-0.5 font-mono text-[11px] text-ink/80 break-all">{asset.url}</p>
+                {legacyUrlIsInvalid && (
+                  <p className="mt-1 text-[11px] font-bold uppercase text-blood-red">
+                    Warning: this legacy value is not a valid public http(s) URL. It is kept as
+                    historical text and is deliberately not clickable.
+                  </p>
+                )}
               </div>
             )}
           </div>

@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { saveUploadDraft, loadUploadDraft, clearUploadDraft } from "../../lib/uploads/draft";
+import {
+  saveUploadDraft,
+  loadUploadDraft,
+  clearUploadDraft,
+  payloadEditRequiresNewSubmissionKey,
+} from "../../lib/uploads/draft";
 import {
   isAllowedMimeType,
   mapMimeTypeFromExtension,
@@ -90,5 +95,39 @@ describe("lib/uploads/draft.ts", () => {
 
     clearUploadDraft(requestId);
     expect(loadUploadDraft(requestId)).toBeNull();
+  });
+
+  it("renews the frozen submission key on payload edits only", () => {
+    // Payload fields participate in the finalize hash.
+    for (const field of [
+      "name",
+      "kind",
+      "notes",
+      "label",
+      "variant",
+      "format",
+      "externalUrl",
+      "type",
+      "clientItemId",
+    ]) {
+      expect(payloadEditRequiresNewSubmissionKey({ [field]: "changed" })).toBe(true);
+    }
+
+    // Transport state must never discard a key needed for an identical retry.
+    for (const field of [
+      "status",
+      "uploadProgress",
+      "errorMessage",
+      "failureCode",
+      "verifiedMimeType",
+      "verifiedByteSize",
+      "fileId",
+      "blobPathname",
+      "file",
+    ]) {
+      expect(payloadEditRequiresNewSubmissionKey({ [field]: "x" })).toBe(false);
+    }
+
+    expect(payloadEditRequiresNewSubmissionKey({})).toBe(false);
   });
 });

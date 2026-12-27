@@ -2,7 +2,11 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
-import { lockUploadRequestByHash, mapUploadRequestError } from "./upload-requests";
+import {
+  lockUploadRequestByHash,
+  lockUploadRequestById,
+  mapUploadRequestError,
+} from "./upload-requests";
 import { nextRevisionNumberTx } from "./asset-revisions";
 import { FinalizeUploadInputSchema, FinalizeUploadInput } from "./upload-schemas";
 import { canonicalExtensionForStoredMime, MAX_SUBMISSION_BYTES } from "./file-validation";
@@ -554,6 +558,7 @@ export async function finalizeUploadRequestByRequestId(
   requestId: string,
   rawInput: unknown,
   source: MutationSource = "public-upload",
+  options: { token?: string } = {},
 ): Promise<ServiceResult<{ receipt: PublicFinalizeReceipt }>> {
   const parsed = FinalizeUploadInputSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -565,16 +570,23 @@ export async function finalizeUploadRequestByRequestId(
   try {
     const prisma = getPrisma();
     const submissionHash = await hashFinalizationPayload(input.submissionKey, input.items);
-    const now = new Date();
+    // Contributor capabilities lock the request by token hash; the internal
+    // admin path (no raw capability) locks the same row by primary key. Both
+    // serialize competing submissions, revocation, and regeneration.
+    const tokenHash = options.token ? await hashUploadToken(options.token) : null;
 
     const outcome = await prisma.$transaction(
       async (tx) => {
-        const locked = await tx.uploadRequest.findUnique({
-          where: { id: requestId },
-        });
+        const locked = tokenHash
+          ? await lockUploadRequestByHash(tx, tokenHash)
+          : await lockUploadRequestById(tx, requestId);
         if (!locked) {
           throw new Error("NOT_FOUND");
         }
+
+        // Current server time is captured only after the row lock, so a waiter
+        // observes the committed terminal state rather than a stale snapshot.
+        const now = new Date();
 
         if (locked.status === "SUBMITTED") {
           if (locked.submissionKey === input.submissionKey && locked.submissionHash === submissionHash) {
@@ -674,7 +686,9 @@ export async function finalizeUploadRequest(
     if (!request) {
       return fail("NOT_FOUND", "Upload request not found.");
     }
-    return finalizeUploadRequestByRequestId(request.id, rawInput, source);
+    return finalizeUploadRequestByRequestId(request.id, rawInput, source, {
+      token: rawToken,
+    });
   } catch (error) {
     return mapUploadRequestError(error);
   }

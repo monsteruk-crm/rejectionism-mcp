@@ -1,6 +1,8 @@
 import type { AssetDto } from "./assets";
 import type { TagDto } from "./tag-schemas";
 import type { RelationDto } from "./relation-schemas";
+import type { SelectionResult } from "./asset-selection";
+import type { DerivativePlan } from "./image-derivatives";
 
 /**
  * DTO mappings for the focused asset APIs (upgrade plan section 4 "Common
@@ -34,6 +36,11 @@ export interface RepresentationDto {
   blobPathname: string | null;
   externalUrl: string | null;
   isPrimary: boolean;
+  /**
+   * Optional vector-master designation for this representation's revision.
+   * Independent of `isPrimary`; at most one per revision.
+   */
+  isVectorMaster: boolean;
   createdAt: string;
   openUrl: string | null;
   downloadUrl: string | null;
@@ -47,21 +54,31 @@ export interface RevisionDto {
   notes: string | null;
   createdAt: string;
   representations: RepresentationDto[];
+  /** Representation designated as this revision's vector master, if any. */
+  vectorMasterRepresentationId: string | null;
 }
 
 export interface AssetDetailDto extends AssetDto {
   revisions: RevisionDto[];
   latestRevisionNumber: number | null;
   primaryRepresentationId: string | null;
+  /** Vector master of the latest revision only; older artwork does not count. */
+  vectorMasterRepresentationId: string | null;
   tags: TagDto[];
   relationships: RelationDto[];
   legacyReferenceWarning: boolean;
+  /** Present only when the read was asked to select a representation. */
+  selection?: SelectionResult;
+  /** Present only when a resized copy was requested; no bytes are generated yet. */
+  derivative?: DerivativePlan;
 }
 
 export interface AssetListDto extends AssetDto {
   revisionCount: number;
   latestRevisionNumber: number | null;
   primaryRepresentation: RepresentationDto | null;
+  /** Vector master of the latest revision only; older artwork does not count. */
+  vectorMasterRepresentation: RepresentationDto | null;
   storageTypes: RepresentationStorageType[];
   /** Sorted tag slugs attached to the asset. */
   tags: string[];
@@ -87,6 +104,7 @@ export interface RepresentationRowLike {
   blobPathname: string | null;
   externalUrl: string | null;
   isPrimary: boolean;
+  isVectorMaster?: boolean;
   createdAt: Date;
 }
 
@@ -143,6 +161,7 @@ export function mapRepresentationToDto(
     blobPathname: representation.blobPathname,
     externalUrl: representation.externalUrl,
     isPrimary: representation.isPrimary,
+    isVectorMaster: representation.isVectorMaster === true,
     createdAt: representation.createdAt.toISOString(),
     openUrl,
     downloadUrl,
@@ -166,6 +185,8 @@ export function mapRevisionToDto(
     notes: revision.notes,
     createdAt: revision.createdAt.toISOString(),
     representations,
+    vectorMasterRepresentationId:
+      representations.find((representation) => representation.isVectorMaster)?.id ?? null,
   };
 }
 
@@ -227,6 +248,7 @@ export function mapAssetDetailToDto(
     revisions,
     latestRevisionNumber,
     primaryRepresentationId: primary?.id ?? null,
+    vectorMasterRepresentationId: latestRevision?.vectorMasterRepresentationId ?? null,
     tags: projections.tags,
     relationships: projections.relationships,
     legacyReferenceWarning: computeLegacyReferenceWarning(asset.url, primary?.externalUrl ?? null),

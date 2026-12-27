@@ -42,3 +42,6 @@ export * from "./memory-query";
 export * from "./memory-access";
 export * from "./tag-link-tx";
 export * from "./context";
+export * from "./asset-vector-master";
+export * from "./asset-selection";
+export * from "./image-derivatives";

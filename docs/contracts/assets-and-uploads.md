@@ -78,3 +78,71 @@ Visual assets in CampaignOS follow a three-tier append-only model:
   - Inline disposition for raster images (`image/png`, `image/jpeg`, `image/gif`, `image/webp`) unless `?download=1` is provided.
   - Attachment disposition with sandbox CSP (`Content-Security-Policy: default-src 'none'; sandbox`) for non-raster formats (`SVG`, `PDF`, `ZIP`).
   - `EXTERNAL_URL` representations return HTTP 404 (contributors/admins open external URLs directly).
+
+---
+
+## 5. Optional Formats and the Vector Master
+
+A revision is an artwork snapshot, not a checklist. Revision 1 may start with a
+single 2048x2048 PNG and later receive a 512x512 website PNG, a 256x256 social
+WebP, an SVG vector master and an optional print PDF **without a new revision**.
+Only changed artwork needs a new revision. No format, dimension, label, variant,
+vector master or completeness score is mandatory, and an asset with one PNG is
+approvable and complete forever.
+
+- Descriptive fields (`label`, `notes`, `variant`, `format`, `sourceFilename`)
+  are free text and survive draft, finalize and detail mapping. Purpose is
+  stored in `variant`; the label stays separate.
+- Technical metadata (`mimeType`, `byteSize`, `width`, `height`,
+  `checksumSha256`) is always server-verified. Display normalizes MIME and
+  extension aliases (for example `image/svg+xml` shows as "SVG", and SVG
+  dimensions show as "Scalable"); unknown dimensions stay null.
+- `isVectorMaster` accepts **verified uploaded SVGs only**. External URL
+  references stay unverified and cannot hold the role. No content inspection
+  claims are made about true vector geometry, and a PDF or renamed raster is
+  never treated as a vector.
+- `setAssetVectorMaster` requires the revision ID, a representation ID or an
+  explicit `null`, and the parent `expectedVersion`. A real change increments the
+  Asset version once, clears the previous designation, sets the new one and
+  writes `ASSET_VECTOR_MASTER_CHANGED` in one transaction. A matching request is
+  a no-op with no version bump and no audit. Primary selection, revision
+  numbering, artwork and approval status are untouched.
+- `campaign_list_assets` accepts optional `missingVectorMaster: true`, evaluated
+  on the **latest** revision only and applied before pagination so totals use
+  the same predicate. Empty revisions and SVGs without a designation count as
+  missing. A master on older artwork does not count. Omitting the filter
+  preserves previous behaviour.
+
+**Migration prerequisite.** The flag ships in
+`prisma/migrations/20261227090000_asset_representation_vector_master`, an
+additive column plus index and the per-revision partial unique index. Apply it
+with `pnpm db:deploy` **before** serving a build that contains the matching
+Prisma client: asset reads select the new column, so an unmigrated server would
+fail on asset pages while every other route keeps working.
+
+---
+
+## 6. Resized Copies (Derivatives)
+
+- **Endpoint**: `GET /api/assets/representations/[id]/derivative`
+- **Query**: `format=png|webp` plus at least one of `width`/`height`, each a
+  positive integer up to 4096.
+- **Authentication**: admin session cookie or `Authorization: Bearer
+  <CAMPAIGNOS_PASSWORD>`; capability upload tokens are refused and
+  unauthenticated callers never reach the provider.
+- **Eligible sources**: attached, checksum-verified private `BLOB`
+  representations with `image/png`, `image/jpeg` or `image/webp`. SVG, PDF, ZIP,
+  animated or multipage images, external URLs and objects above 32 MiB are
+  refused. Stored bytes are re-checked against the verified MIME type before
+  decoding. The source is the requested representation, else the selection match
+  of the same read, else the primary of the selected revision; a representation
+  belonging to another asset is refused.
+- **Processing**: auto-orientation, fit inside the requested box, aspect ratio
+  preserved, no enlargement, no crop, transparency preserved, incidental
+  metadata stripped, fixed encoder options for repeatability. Output is capped
+  at 8 MiB.
+- **Response**: `Content-Type` of the requested format, a safe
+  `<name>-<w>x<h>.<ext>` disposition, `Cache-Control: private, no-store`,
+  `X-Content-Type-Options: nosniff`.
+- **No persistence**: no derivative rows, no new revision, no Activity entry,
+  no provider upload. Manual uploads of permanent variants remain available.

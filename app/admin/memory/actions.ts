@@ -230,7 +230,3 @@ export async function getMemoryForEditAction(
   }
   return { ok: true, data: { memory: res.data.memory } };
 }
-
-export async function noop(): Promise<ActionResult<Record<string, never>>> {
-  return { ok: true, data: {} };
-}

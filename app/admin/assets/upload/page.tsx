@@ -2,17 +2,49 @@ import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { AdminAssetUpload } from "../_components/asset-upload";
 import { listAdminUploadSessions } from "@/lib/campaign/admin-upload-sessions";
+import { getAssetById } from "@/lib/campaign";
 import { AdminSessionHistory } from "./_components/session-history";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAssetUploadPage(props: {
-  searchParams: Promise<{ requestId?: string; offset?: string }>;
+  searchParams: Promise<{
+    requestId?: string;
+    offset?: string;
+    assetId?: string;
+    revisionId?: string;
+  }>;
 }) {
   await requireAdminPage();
   const searchParams = await props.searchParams;
   const requestId = searchParams.requestId;
   const offset = searchParams.offset ? Math.max(0, parseInt(searchParams.offset, 10) || 0) : 0;
+
+  // Revision-scoped entry point ("Add format or size" on an asset revision).
+  // Both IDs are captured together; the upload session service re-validates that
+  // the revision belongs to the asset, so a tampered link cannot retarget.
+  const initialAssetId = searchParams.assetId?.trim() || null;
+  const initialRevisionId = searchParams.revisionId?.trim() || null;
+  let initialTarget: {
+    assetId: string;
+    revisionId: string;
+    assetLabel: string;
+    revisionLabel: string;
+  } | null = null;
+  if (initialAssetId && initialRevisionId) {
+    const assetRes = await getAssetById(initialAssetId);
+    if (assetRes.ok) {
+      const revision = assetRes.data.revisions.find((item) => item.id === initialRevisionId);
+      if (revision) {
+        initialTarget = {
+          assetId: assetRes.data.id,
+          revisionId: revision.id,
+          assetLabel: assetRes.data.name,
+          revisionLabel: `Revision ${revision.revisionNumber}${revision.label ? ` — ${revision.label}` : ""}`,
+        };
+      }
+    }
+  }
 
   const sessionsRes = await listAdminUploadSessions({ limit: 10, offset });
   const sessions = sessionsRes.ok ? sessionsRes.data.items : [];
@@ -45,7 +77,7 @@ export default async function AdminAssetUploadPage(props: {
         </div>
       </div>
 
-      <AdminAssetUpload initialRequestId={requestId} />
+      <AdminAssetUpload initialRequestId={requestId} initialTarget={initialTarget} />
 
       <AdminSessionHistory sessions={sessions} currentRequestId={requestId} />
     </div>

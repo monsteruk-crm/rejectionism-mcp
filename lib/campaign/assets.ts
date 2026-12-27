@@ -28,6 +28,14 @@ import {
   mapRepresentationToDto,
 } from "./asset-dtos";
 import { AddExternalAssetInputSchema } from "./asset-schemas";
+import type { AssetDerivativeRequest, AssetSelectionInput } from "./asset-schemas";
+import { selectRepresentation, type SelectionCandidate } from "./asset-selection";
+import {
+  buildDerivativePlan,
+  isEligibleDerivativeSource,
+  DerivativeError,
+} from "./image-derivatives";
+import { listAssetIdsWithLatestRevisionVectorMaster } from "./asset-vector-master";
 import { Prisma } from "@/app/generated/prisma/client";
 
 export interface AssetDto {
@@ -359,7 +367,10 @@ export async function registerAsset(
   }
 }
 
-export async function getAssetById(id: string): Promise<ServiceResult<AssetDetailDto>> {
+export async function getAssetById(
+  id: string,
+  options: { selection?: AssetSelectionInput; derivative?: AssetDerivativeRequest } = {},
+): Promise<ServiceResult<AssetDetailDto>> {
   try {
     const prisma = getPrisma();
     const trustedOrigin = getTrustedOrigin();
@@ -407,12 +418,92 @@ export async function getAssetById(id: string): Promise<ServiceResult<AssetDetai
     }
     const titles = await getEntityTitles(endpointRefs);
 
-    return ok(
-      mapAssetDetailToDto(item, trustedOrigin, {
-        tags: tagRows.map((row) => mapTagToDto(row.tag)),
-        relationships: relationRows.map((relation) => mapRelationToDto(relation, titles)),
-      }),
-    );
+    const detail = mapAssetDetailToDto(item, trustedOrigin, {
+      tags: tagRows.map((row) => mapTagToDto(row.tag)),
+      relationships: relationRows.map((relation) => mapRelationToDto(relation, titles)),
+    });
+
+    // Optional format selection and resized-copy planning (asset formats
+    // addendum sections 4 and 5). Both are opt-in; omitting them preserves the
+    // previous response exactly.
+    const selectedRevision =
+      options.selection?.revisionId != null
+        ? detail.revisions.find((revision) => revision.id === options.selection?.revisionId)
+        : detail.revisions.find((revision) => revision.revisionNumber === detail.latestRevisionNumber);
+
+    if (options.selection?.revisionId != null && !selectedRevision) {
+      return fail("VALIDATION_ERROR", "The requested revision does not belong to this asset.", {
+        revisionId: ["Must be a revision of the requested asset."],
+      });
+    }
+
+    if (options.selection && selectedRevision) {
+      const candidates: SelectionCandidate[] = selectedRevision.representations.map(
+        (representation) => ({
+          id: representation.id,
+          label: representation.label,
+          variant: representation.variant,
+          format: representation.format,
+          mimeType: representation.mimeType,
+          sourceFilename: representation.sourceFilename,
+          width: representation.width,
+          height: representation.height,
+          byteSize: representation.byteSize,
+          isPrimary: representation.isPrimary,
+          isVectorMaster: representation.isVectorMaster,
+          storageType: representation.storageType,
+          createdAt: representation.createdAt,
+        }),
+      );
+      detail.selection = selectRepresentation(
+        candidates,
+        options.selection,
+        selectedRevision.id,
+      );
+    }
+
+    if (options.derivative) {
+      const requestedId = options.derivative.representationId ?? detail.selection?.matchedRepresentationId ?? null;
+      const source = requestedId
+        ? detail.revisions
+            .flatMap((revision) => revision.representations)
+            .find((representation) => representation.id === requestedId)
+        : (selectedRevision?.representations.find((representation) => representation.isPrimary) ?? null);
+
+      if (!source) {
+        return fail(
+          "NOT_FOUND",
+          requestedId
+            ? "The requested representation does not belong to this asset."
+            : "The asset has no representation to resize.",
+        );
+      }
+
+      const eligibility = isEligibleDerivativeSource({
+        id: source.id,
+        storageType: source.storageType,
+        mimeType: source.mimeType,
+        byteSize: source.byteSize,
+        blobPathname: source.blobPathname,
+        checksumSha256: source.checksumSha256,
+      });
+      if (!eligibility.ok) {
+        return fail(eligibility.code === "SOURCE_TOO_LARGE" ? "UPLOAD_LIMIT_EXCEEDED" : "VALIDATION_ERROR", eligibility.message, {
+          representationId: [eligibility.message],
+        });
+      }
+
+      try {
+        detail.derivative = buildDerivativePlan(source.id, options.derivative, trustedOrigin);
+      } catch (error) {
+        if (error instanceof DerivativeError) {
+          return fail("VALIDATION_ERROR", error.message, { derivative: [error.message] });
+        }
+        throw error;
+      }
+    }
+
+    return ok(detail);
   } catch (error) {
     return handleServiceError(error);
   }
@@ -500,7 +591,7 @@ export async function listAssets(
     return handleServiceError(parsed.error);
   }
 
-  const { status, kind, search, storageType, tags, limit, offset } = parsed.data;
+  const { status, kind, search, storageType, tags, missingVectorMaster, limit, offset } = parsed.data;
 
   try {
     const prisma = getPrisma();
@@ -586,6 +677,22 @@ export async function listAssets(
       where.id = { in: matchingIds };
     }
 
+    // Optional missing-vector filter, evaluated on the LATEST revision only and
+    // applied before pagination so totals use the same predicate. An asset with
+    // no vector master anywhere (the common case) is never filtered out.
+    if (missingVectorMaster === true) {
+      const withMaster = await listAssetIdsWithLatestRevisionVectorMaster();
+      if (withMaster.length > 0) {
+        const excluded = new Set(withMaster);
+        const existingIn = (where.id as { in?: string[] } | undefined)?.in;
+        if (Array.isArray(existingIn)) {
+          where.id = { in: existingIn.filter((id) => !excluded.has(id)) };
+        } else {
+          where.id = { notIn: withMaster };
+        }
+      }
+    }
+
     const [items, total] = await Promise.all([
       prisma.asset.findMany({
         where,
@@ -642,6 +749,8 @@ export async function listAssets(
         null,
       );
       const primary = latestRevision?.representations.find((r) => r.isPrimary) ?? null;
+      const vectorMaster =
+        latestRevision?.representations.find((r) => r.isVectorMaster === true) ?? null;
 
       const storageTypeSet = new Set<RepresentationStorageType>();
       for (const revision of assetRevisions) {
@@ -658,6 +767,9 @@ export async function listAssets(
         revisionCount: assetRevisions.length,
         latestRevisionNumber: latestRevision?.revisionNumber ?? null,
         primaryRepresentation: primary ? mapRepresentationToDto(primary, trustedOrigin) : null,
+        vectorMasterRepresentation: vectorMaster
+          ? mapRepresentationToDto(vectorMaster, trustedOrigin)
+          : null,
         storageTypes,
         tags: slugsByAsset.get(item.id) ?? [],
         legacyReferenceWarning: computeLegacyReferenceWarning(

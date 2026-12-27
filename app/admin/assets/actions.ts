@@ -9,6 +9,7 @@ import {
   createAssetRevision,
   addAssetRepresentation,
   setPrimaryAssetRepresentation,
+  setAssetVectorMaster,
 } from "@/lib/campaign";
 import type { ActionResult } from "../_components/form-feedback";
 
@@ -326,5 +327,53 @@ export async function setPrimaryAssetRepresentationAction(
     ok: true,
     data: res.data,
     message: "Primary representation updated successfully.",
+  };
+}
+
+/**
+ * Designate or clear the optional vector master of one revision. The parent
+ * Asset version is the CAS token; a stale form keeps the revision context and
+ * asks for an explicit review instead of silently overwriting a newer state.
+ */
+export async function setAssetVectorMasterAction(
+  _prevState: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  await requireAdminAction();
+
+  const assetId = String(formData.get("assetId") || "").trim();
+  const assetRevisionId = String(formData.get("assetRevisionId") || "").trim();
+  const rawRepresentationId = String(formData.get("representationId") || "").trim();
+  const expectedVersion = Number(formData.get("expectedVersion"));
+
+  const res = await setAssetVectorMaster(
+    {
+      assetRevisionId,
+      representationId: rawRepresentationId.length > 0 ? rawRepresentationId : null,
+      expectedVersion,
+    },
+    "admin",
+  );
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.error.message,
+      code: res.error.code,
+      fieldErrors: res.error.fieldErrors,
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/assets");
+  if (assetId) {
+    revalidatePath(`/admin/assets/${assetId}`);
+  }
+  return {
+    ok: true,
+    data: res.data,
+    message: res.data.vectorMasterRepresentationId
+      ? "Vector master updated."
+      : "Vector master cleared.",
   };
 }

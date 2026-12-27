@@ -231,6 +231,99 @@ describe("Global Search Integration", () => {
     expect(unknownTagSearch.items).toHaveLength(0);
   });
 
+  test("orders tied timestamps by type then id and paginates across types with direct links", async () => {
+    const prisma = getPrisma();
+    const marker = `tie_marker_${runId}`;
+    const tiedAt = new Date("2026-09-06T12:00:00.000Z");
+
+    // Make each register match one unique marker and share an identical
+    // updatedAt, so only the fixed tie-breakers can order the result set.
+    await prisma.workItem.update({
+      where: { id: ids.workItem },
+      data: { title: `Tie Work ${marker}` },
+    });
+    await prisma.canonEntry.update({
+      where: { id: ids.canon },
+      data: { value: `Tie Canon ${marker}` },
+    });
+    await prisma.decision.update({
+      where: { id: ids.decision },
+      data: { decision: `Tie Decision ${marker}` },
+    });
+    await prisma.asset.update({
+      where: { id: ids.asset },
+      data: { notes: `Tie Asset ${marker}` },
+    });
+    await prisma.website.update({
+      where: { id: ids.website },
+      data: { purpose: `Tie Website ${marker}` },
+    });
+    await prisma.contentItem.update({
+      where: { id: ids.content },
+      data: { notes: `Tie Content ${marker}` },
+    });
+    await prisma.contact.update({
+      where: { id: ids.contact },
+      data: { organization: `Tie Contact ${marker}` },
+    });
+
+    // `@updatedAt` is client-managed, so the identical timestamp is applied
+    // afterwards with parameterized SQL (identifiers are fixed literals here).
+    await prisma.$executeRaw`UPDATE "WorkItem" SET "updatedAt" = ${tiedAt} WHERE "id" = ${ids.workItem}`;
+    await prisma.$executeRaw`UPDATE "CanonEntry" SET "updatedAt" = ${tiedAt} WHERE "id" = ${ids.canon}`;
+    await prisma.$executeRaw`UPDATE "Decision" SET "updatedAt" = ${tiedAt} WHERE "id" = ${ids.decision}`;
+    await prisma.$executeRaw`UPDATE "Asset" SET "updatedAt" = ${tiedAt} WHERE "id" = ${ids.asset}`;
+    await prisma.$executeRaw`UPDATE "Website" SET "updatedAt" = ${tiedAt} WHERE "id" = ${ids.website}`;
+    await prisma.$executeRaw`UPDATE "ContentItem" SET "updatedAt" = ${tiedAt} WHERE "id" = ${ids.content}`;
+    await prisma.$executeRaw`UPDATE "Contact" SET "updatedAt" = ${tiedAt} WHERE "id" = ${ids.contact}`;
+
+    const expectedOrder = [
+      { entityType: "WORK_ITEM", id: ids.workItem, href: `/admin/work-items/${ids.workItem}` },
+      { entityType: "CANON_ENTRY", id: ids.canon, href: `/admin/canon/${ids.canon}` },
+      { entityType: "DECISION", id: ids.decision, href: `/admin/decisions/${ids.decision}` },
+      { entityType: "ASSET", id: ids.asset, href: `/admin/assets/${ids.asset}` },
+      { entityType: "WEBSITE", id: ids.website, href: `/admin/websites/${ids.website}` },
+      { entityType: "CONTENT_ITEM", id: ids.content, href: `/admin/content/${ids.content}` },
+      { entityType: "CONTACT", id: ids.contact, href: `/admin/contacts/${ids.contact}` },
+    ];
+
+    const pages = await Promise.all(
+      [0, 3, 6].map((offset) =>
+        searchCampaign({ query: marker, limit: 3, offset }),
+      ),
+    );
+
+    for (const page of pages) {
+      expect(page.ok).toBe(true);
+    }
+    const first = expectOk(pages[0]!);
+    const second = expectOk(pages[1]!);
+    const third = expectOk(pages[2]!);
+
+    expect(first.total).toBe(7);
+    expect(second.total).toBe(7);
+    expect(third.total).toBe(7);
+    expect(first.items).toHaveLength(3);
+    expect(second.items).toHaveLength(3);
+    expect(third.items).toHaveLength(1);
+
+    const collected = [...first.items, ...second.items, ...third.items];
+    expect(collected.map((item) => item.entityType)).toEqual(
+      expectedOrder.map((entry) => entry.entityType),
+    );
+    expect(collected.map((item) => item.id)).toEqual(expectedOrder.map((entry) => entry.id));
+    expect(new Set(collected.map((item) => `${item.entityType}:${item.id}`)).size).toBe(7);
+
+    for (const [index, entry] of expectedOrder.entries()) {
+      expect(collected[index]!.href).toBe(entry.href);
+    }
+
+    // The synthetic overlapping timestamp stays stable when the same page is
+    // requested again.
+    const repeated = expectOk(await searchCampaign({ query: marker, limit: 3, offset: 0 }));
+    expect(repeated.items.map((item) => item.id)).toEqual(first.items.map((item) => item.id));
+  });
+
   test("handles literal SQL wildcard characters without globbing", async () => {
     expectOk(
       await createCanonEntry({

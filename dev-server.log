@@ -66,3 +66,173 @@ or run kill 134747 to stop it and start a new one.
 You can access the existing server at http://localhost:3000,
 or run kill 134747 to stop it and start a new one.
 [?25h
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.170:3000
+- Environments: .env.local
+✓ Ready in 287ms
+⚠ Warning: Next.js ignored package-lock.json in /home/lisophorm because it is outside the current Git repository (/home/lisophorm/WebstormProjects/rejectionism-mcp).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.ts took 88ms
+
+ GET / 200 in 2.7s (next.js: 2.4s, application-code: 258ms)
+ GET / 200 in 96ms (next.js: 5ms, application-code: 91ms)
+ GET / 200 in 58ms (next.js: 7ms, application-code: 52ms)
+ GET / 200 in 86ms (next.js: 59ms, application-code: 27ms)
+ GET / 200 in 25ms (next.js: 3ms, application-code: 22ms)
+⚠ Blocked cross-origin request to Next.js dev resource /_next/hmr from "192.168.0.170".
+Cross-origin access to Next.js dev resources is blocked by default for safety.
+
+To allow this host in development, add it to "allowedDevOrigins" in next.config.js and restart the dev server:
+
+// next.config.js
+module.exports = {
+  allowedDevOrigins: ['192.168.0.170'],
+}
+
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+ GET /admin 307 in 1512ms (next.js: 1337ms, application-code: 175ms)
+ GET /login 200 in 174ms (next.js: 147ms, application-code: 27ms)
+⨯ Error: Cross-origin request rejected.
+    at loginAction (app/login/actions.ts:28:11)
+  26 |   const originHeader = headerStore.get("origin");
+  27 |   if (checkOrigin(originHeader, "action") === "rejected") {
+> 28 |     throw new Error("Cross-origin request rejected.");
+     |           ^
+  29 |   }
+  30 |
+  31 |   const configured = getConfiguredPassword();
+⨯ Error: Cross-origin request rejected.
+    at loginAction (app/login/actions.ts:28:11)
+  26 |   const originHeader = headerStore.get("origin");
+  27 |   if (checkOrigin(originHeader, "action") === "rejected") {
+> 28 |     throw new Error("Cross-origin request rejected.");
+     |           ^
+  29 |   }
+  30 |
+  31 |   const configured = getConfiguredPassword(); {
+  page: '/login'
+}
+ POST /login 500 in 939ms (next.js: 876ms, application-code: 63ms)
+⚠ Blocked cross-origin request to Next.js dev resource /__nextjs_original-stack-frames from "192.168.0.170".
+Cross-origin access to Next.js dev resources is blocked by default for safety.
+
+To allow this host in development, add it to "allowedDevOrigins" in next.config.js and restart the dev server:
+
+// next.config.js
+module.exports = {
+  allowedDevOrigins: ['192.168.0.170'],
+}
+
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+ GET / 200 in 32ms (next.js: 11ms, application-code: 21ms)
+ GET /admin 200 in 25ms (next.js: 9ms, application-code: 16ms)
+ GET /login 200 in 27ms (next.js: 2ms, application-code: 25ms)
+ GET /login 200 in 15ms (next.js: 1.9ms, application-code: 14ms)
+ GET /login?error=invalid 200 in 22ms (next.js: 1.4ms, application-code: 21ms)
+ POST /login 200 in 51ms (next.js: 1.4ms, application-code: 50ms)
+  └─ ƒ loginAction({}) in 3ms app/login/actions.ts
+ GET /login?error=invalid 200 in 17ms (next.js: 1.3ms, application-code: 16ms)
+ POST /login?error=invalid 200 in 28ms (next.js: 2ms, application-code: 26ms)
+  └─ ƒ loginAction({}) in 2ms app/login/actions.ts
+ GET /admin 200 in 851ms (next.js: 1.4ms, application-code: 849ms)
+ POST /login?error=invalid 200 in 866ms (next.js: 2ms, application-code: 864ms)
+  └─ ƒ loginAction({}) in 6ms app/login/actions.ts
+ GET /admin/work-items 200 in 2.8s (next.js: 1949ms, application-code: 826ms)
+ GET /admin 200 in 943ms (next.js: 15ms, application-code: 928ms)
+ GET / 200 in 198ms (next.js: 68ms, application-code: 130ms)
+ GET / 200 in 208ms (next.js: 58ms, application-code: 150ms)
+ GET / 200 in 33ms (next.js: 3ms, application-code: 30ms)
+ GET / 200 in 22ms (next.js: 3ms, application-code: 20ms)
+ GET / 200 in 88ms (next.js: 30ms, application-code: 58ms)
+ GET / 200 in 20ms (next.js: 5ms, application-code: 14ms)
+ GET / 200 in 13ms (next.js: 2ms, application-code: 10ms)
+ GET / 200 in 11ms (next.js: 1.9ms, application-code: 9ms)
+ GET /admin 200 in 2.4s (next.js: 353ms, application-code: 2.1s)
+ GET /admin 200 in 543ms (next.js: 4ms, application-code: 539ms)
+ GET /admin 200 in 590ms (next.js: 4ms, application-code: 586ms)
+ GET /admin 200 in 545ms (next.js: 1.6ms, application-code: 543ms)
+ GET /admin 200 in 564ms (next.js: 1.5ms, application-code: 562ms)
+ GET /admin 200 in 607ms (next.js: 1.5ms, application-code: 605ms)
+ GET /admin 200 in 588ms (next.js: 1.4ms, application-code: 587ms)
+ GET /admin 200 in 364ms (next.js: 3ms, application-code: 361ms)
+ GET /admin 200 in 446ms (next.js: 1.8ms, application-code: 444ms)
+ GET /admin 200 in 472ms (next.js: 2ms, application-code: 470ms)
+ GET /admin 200 in 548ms (next.js: 1.5ms, application-code: 546ms)
+ GET /admin 200 in 493ms (next.js: 1.5ms, application-code: 492ms)
+ GET /admin 200 in 513ms (next.js: 1.4ms, application-code: 512ms)
+ GET /admin 200 in 720ms (next.js: 1.4ms, application-code: 718ms)
+ GET /admin 200 in 709ms (next.js: 2ms, application-code: 707ms)
+ GET /admin 200 in 736ms (next.js: 3ms, application-code: 733ms)
+ GET /admin 200 in 683ms (next.js: 1.5ms, application-code: 682ms)
+ GET /admin 200 in 773ms (next.js: 1.6ms, application-code: 771ms)
+ GET /admin 200 in 754ms (next.js: 1.4ms, application-code: 752ms)
+ GET /admin 200 in 387ms (next.js: 1.4ms, application-code: 386ms)
+ GET /admin 200 in 574ms (next.js: 1.6ms, application-code: 573ms)
+ GET /admin 200 in 1030ms (next.js: 1.8ms, application-code: 1028ms)
+ GET /admin 200 in 1065ms (next.js: 10ms, application-code: 1055ms)
+ GET /admin 200 in 1204ms (next.js: 3ms, application-code: 1201ms)
+ GET /admin 200 in 1149ms (next.js: 1.5ms, application-code: 1147ms)
+ GET /admin 200 in 1175ms (next.js: 2ms, application-code: 1173ms)
+ GET /admin/work-items 200 in 359ms (next.js: 139ms, application-code: 219ms)
+ GET /admin 200 in 961ms (next.js: 3ms, application-code: 959ms)
+ GET /admin 200 in 680ms (next.js: 10ms, application-code: 670ms)
+ GET /admin 200 in 557ms (next.js: 3ms, application-code: 554ms)
+ GET /admin 200 in 620ms (next.js: 1.9ms, application-code: 618ms)
+ GET /admin 200 in 642ms (next.js: 2ms, application-code: 640ms)
+ GET /admin 200 in 608ms (next.js: 1.9ms, application-code: 606ms)
+ GET /admin 200 in 701ms (next.js: 1.7ms, application-code: 700ms)
+ GET /admin 200 in 721ms (next.js: 2ms, application-code: 719ms)
+ GET /admin 200 in 820ms (next.js: 3ms, application-code: 817ms)
+ GET /admin 200 in 819ms (next.js: 1.7ms, application-code: 817ms)
+ GET /admin 200 in 848ms (next.js: 2.0ms, application-code: 846ms)
+ GET /admin 200 in 1127ms (next.js: 2.0ms, application-code: 1125ms)
+ GET /admin 200 in 1053ms (next.js: 2ms, application-code: 1051ms)
+ GET /admin 200 in 1191ms (next.js: 1.6ms, application-code: 1190ms)
+ GET /admin 200 in 1225ms (next.js: 3ms, application-code: 1222ms)
+ GET /admin 200 in 1148ms (next.js: 3ms, application-code: 1144ms)
+ GET /admin 200 in 1123ms (next.js: 1.5ms, application-code: 1121ms)
+ GET /admin/work-items 200 in 532ms (next.js: 2ms, application-code: 529ms)
+ GET /admin 200 in 1045ms (next.js: 3ms, application-code: 1042ms)
+ GET /admin 200 in 1036ms (next.js: 1.9ms, application-code: 1034ms)
+ GET /admin 200 in 748ms (next.js: 3ms, application-code: 745ms)
+ GET /admin 200 in 815ms (next.js: 1.6ms, application-code: 814ms)
+ GET /admin 200 in 566ms (next.js: 2ms, application-code: 564ms)
+ GET /admin 200 in 542ms (next.js: 2ms, application-code: 540ms)
+ GET /admin 200 in 796ms (next.js: 1.6ms, application-code: 794ms)
+ GET /admin 200 in 637ms (next.js: 1.6ms, application-code: 636ms)
+ GET /admin 200 in 272ms (next.js: 1.7ms, application-code: 270ms)
+ GET /admin 200 in 864ms (next.js: 3ms, application-code: 861ms)
+ GET /admin 200 in 854ms (next.js: 1.8ms, application-code: 852ms)
+ GET /admin 200 in 912ms (next.js: 2.0ms, application-code: 910ms)
+ GET /admin 200 in 945ms (next.js: 2.0ms, application-code: 943ms)
+ GET /admin 200 in 969ms (next.js: 1.9ms, application-code: 968ms)
+ GET /admin 200 in 963ms (next.js: 1.8ms, application-code: 961ms)
+ GET /admin 200 in 268ms (next.js: 2ms, application-code: 265ms)
+ GET /admin 200 in 529ms (next.js: 3ms, application-code: 526ms)
+ GET /admin 200 in 652ms (next.js: 2ms, application-code: 650ms)
+ GET /admin 200 in 627ms (next.js: 4ms, application-code: 623ms)
+ GET /admin 200 in 682ms (next.js: 5ms, application-code: 677ms)
+ GET /admin 200 in 719ms (next.js: 4ms, application-code: 715ms)
+ GET /admin 200 in 741ms (next.js: 1.8ms, application-code: 739ms)
+ GET /admin 200 in 894ms (next.js: 1.9ms, application-code: 892ms)
+ GET /admin 200 in 686ms (next.js: 1.7ms, application-code: 684ms)
+ GET /admin 200 in 708ms (next.js: 1.9ms, application-code: 706ms)
+ GET /admin 200 in 711ms (next.js: 1.6ms, application-code: 710ms)
+ GET /admin 200 in 731ms (next.js: 1.7ms, application-code: 730ms)
+ GET /admin 200 in 695ms (next.js: 1.5ms, application-code: 694ms)
+ GET /admin 200 in 406ms (next.js: 1.5ms, application-code: 404ms)
+ GET /admin 200 in 450ms (next.js: 1.4ms, application-code: 449ms)
+ GET /admin 200 in 435ms (next.js: 1.5ms, application-code: 434ms)
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.170:3000
+- Environments: .env.local
+✓ Ready in 282ms
+⚠ Warning: Next.js ignored package-lock.json in /home/lisophorm because it is outside the current Git repository (/home/lisophorm/WebstormProjects/rejectionism-mcp).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.ts took 27ms
+
+ GET /admin 200 in 7.1s (next.js: 986ms, application-code: 6.1s)

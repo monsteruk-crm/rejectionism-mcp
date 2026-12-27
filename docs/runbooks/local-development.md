@@ -22,6 +22,8 @@ pnpm dev
 
 App will be available at `http://localhost:3000` (Admin at `http://localhost:3000/admin`, MCP at `http://localhost:3000/api/mcp`).
 
+Run `pnpm db:deploy` before `pnpm dev` whenever the checkout contains migrations your database has not applied — for example `20261227090000_asset_representation_vector_master`, which asset reads depend on.
+
 ---
 
 ## Prisma Database Operations
@@ -76,6 +78,21 @@ Run the sequence on an explicitly disposable development database first. For
 any shared or deployed database, the backfill is a separately authorized
 cutover step and is never executed by build, startup, or a page request.
 
+### Asset Representation Vector Master Migration
+
+Migration `20261227090000_asset_representation_vector_master` is purely additive:
+it adds `AssetRepresentation.isVectorMaster` (`boolean not null default false`),
+a supporting index, and a **partial unique index** allowing at most one vector
+master per revision. No row is backfilled and no existing representation is
+designated retroactively; every asset therefore reports "no vector master"
+until a verified uploaded SVG is explicitly designated.
+
+Apply it with `pnpm db:deploy` **before** starting a server build that contains
+the matching Prisma client: asset detail and list reads select `isVectorMaster`,
+so an older schema paired with the new client fails those queries. This is a
+schema-before-code prerequisite, not an optional enhancement — apply and verify
+it on a disposable database first, then on the authorized target.
+
 ---
 
 ## Testing & Quality Commands
@@ -91,8 +108,8 @@ pnpm test:watch
 # must be a disposable PostgreSQL database and must differ from MCP_PRISMA_DATABASE_URL.
 CAMPAIGNOS_TEST_DISPOSABLE=1 TEST_MCP_PRISMA_DATABASE_URL=postgresql://... pnpm test:integration
 
-# Run MCP protocol suite against running server
-pnpm test:mcp --origin=http://localhost:3000
+# Run MCP protocol suite (tool discovery + echo parity on both paths)
+pnpm test:mcp -- --origin=http://localhost:3000
 
 # Run functional release verification gate
 pnpm verify:functional --origin=http://localhost:3000
@@ -110,7 +127,15 @@ pnpm test:client -- http://localhost:3000 --test-writes --disposable-database
 
 The default smoke command is a release gate: tool registration, `echo`, database connectivity, and required campaign reads must succeed with the documented structured response shape. It exits nonzero for degraded results. Write mode creates a uniquely identified work item, requires the disposable-database acknowledgement, and must never target persistent operational data.
 
-The integration harness refuses to run without `CAMPAIGNOS_TEST_DISPOSABLE=1` and `TEST_MCP_PRISMA_DATABASE_URL`, or when the test target exactly matches `MCP_PRISMA_DATABASE_URL`. It does not reset or drop the target. Tests remove run-specific records, while deterministic seed fixtures remain for subsequent idempotent runs.
+The integration harness refuses to run without `CAMPAIGNOS_TEST_DISPOSABLE=1` and `TEST_MCP_PRISMA_DATABASE_URL`, or when the test target matches `MCP_PRISMA_DATABASE_URL` after normalization. It does not reset or drop the target. Tests remove run-specific records, while deterministic seed fixtures remain for subsequent idempotent runs.
+
+**Target-identity limits.** `scripts/lib/test-target.mjs` compares host, port, database, and schema; it drops credentials and ignores other query parameters. Two different URLs can therefore reach the same physical database and still compare as "different":
+
+- a DNS alias, container name, tunnelled port, or proxy that maps to the same server;
+- an IP address versus a hostname for the same host;
+- differing `?sslmode=`/`?options=` parameters with the same database and schema.
+
+The comparison is a guardrail, not proof of physical isolation. Confirm target identity independently (server host, database name, and a marker row you control) before authorizing any integration or write run.
 
 ### Integration Harness Behavior
 

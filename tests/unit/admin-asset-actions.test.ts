@@ -18,6 +18,7 @@ vi.mock("@/lib/campaign", () => ({
   createAssetRevision: vi.fn(),
   addAssetRepresentation: vi.fn(),
   setPrimaryAssetRepresentation: vi.fn(),
+  setAssetVectorMaster: vi.fn(),
   createUploadRequest: vi.fn(),
   revokeUploadRequest: vi.fn(),
   regenerateUploadRequest: vi.fn(),
@@ -32,6 +33,7 @@ import {
   createAssetRevision,
   addAssetRepresentation,
   setPrimaryAssetRepresentation,
+  setAssetVectorMaster,
   createUploadRequest,
   revokeUploadRequest,
   regenerateUploadRequest,
@@ -45,6 +47,7 @@ import {
   createAssetRevisionAction,
   addAssetRepresentationAction,
   setPrimaryAssetRepresentationAction,
+  setAssetVectorMasterAction,
 } from "@/app/admin/assets/actions";
 
 import {
@@ -425,5 +428,83 @@ describe("Admin Upload Links Actions", () => {
       expect(revalidatePath).toHaveBeenCalledWith("/admin/upload-links/req1");
       expect(revalidatePath).toHaveBeenCalledWith("/admin/upload-links/req2");
     });
+  });
+});
+
+describe("Asset vector-master action", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("forwards the exact revision, representation and parent version", async () => {
+    (setAssetVectorMaster as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        assetId: "asset1",
+        assetVersion: 5,
+        assetRevisionId: "rev1",
+        vectorMasterRepresentationId: "rep1",
+      },
+    });
+
+    const fd = new FormData();
+    fd.set("assetId", "asset1");
+    fd.set("assetRevisionId", "rev1");
+    fd.set("representationId", "rep1");
+    fd.set("expectedVersion", "4");
+
+    const result = await setAssetVectorMasterAction(null, fd);
+
+    expect(result.ok).toBe(true);
+    expect(setAssetVectorMaster).toHaveBeenCalledWith(
+      { assetRevisionId: "rev1", representationId: "rep1", expectedVersion: 4 },
+      "admin",
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/assets/asset1");
+  });
+
+  it("sends null to clear the designation", async () => {
+    (setAssetVectorMaster as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      data: { assetId: "asset1", assetVersion: 6, assetRevisionId: "rev1", vectorMasterRepresentationId: null },
+    });
+
+    const fd = new FormData();
+    fd.set("assetId", "asset1");
+    fd.set("assetRevisionId", "rev1");
+    fd.set("representationId", "");
+    fd.set("expectedVersion", "5");
+
+    const result = await setAssetVectorMasterAction(null, fd);
+
+    expect(result.ok).toBe(true);
+    expect(setAssetVectorMaster).toHaveBeenCalledWith(
+      { assetRevisionId: "rev1", representationId: null, expectedVersion: 5 },
+      "admin",
+    );
+    if (result.ok) {
+      expect(result.message).toContain("cleared");
+    }
+  });
+
+  it("reports a version conflict without dropping the form identity", async () => {
+    (setAssetVectorMaster as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      error: { code: "VERSION_CONFLICT", message: "Version conflict: the asset changed since it was read." },
+    });
+
+    const fd = new FormData();
+    fd.set("assetId", "asset1");
+    fd.set("assetRevisionId", "rev1");
+    fd.set("representationId", "rep1");
+    fd.set("expectedVersion", "4");
+
+    const result = await setAssetVectorMasterAction(null, fd);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("VERSION_CONFLICT");
+    }
+    expect(revalidatePath).not.toHaveBeenCalledWith("/admin/assets/asset1");
   });
 });

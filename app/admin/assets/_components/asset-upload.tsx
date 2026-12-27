@@ -8,13 +8,50 @@ import { createAdminUploadSessionAction } from "../upload/actions";
 import { EntityPicker } from "@/app/admin/_components/entity-picker";
 import type { EntityLookupItem, AssetRevisionLookupItem } from "@/lib/campaign/admin-lookups";
 
-export function AdminAssetUpload({ initialRequestId }: { initialRequestId?: string }) {
+export interface InitialUploadTarget {
+  assetId: string;
+  revisionId: string;
+  assetLabel: string;
+  revisionLabel: string;
+}
+
+export function AdminAssetUpload({
+  initialRequestId,
+  initialTarget = null,
+}: {
+  initialRequestId?: string;
+  initialTarget?: InitialUploadTarget | null;
+}) {
+  // A revision-scoped entry point ("Add format or size") starts in append mode
+  // with both the parent asset and the exact revision already selected. It never
+  // falls back to an untargeted or asset-only session.
   const [groupingMode, setGroupingMode] = useState<
     "NEW_ASSETS" | "NEW_REVISION" | "APPEND_REPRESENTATIONS"
-  >("NEW_ASSETS");
+  >(initialTarget ? "APPEND_REPRESENTATIONS" : "NEW_ASSETS");
 
-  const [selectedAsset, setSelectedAsset] = useState<EntityLookupItem | null>(null);
-  const [selectedRevision, setSelectedRevision] = useState<AssetRevisionLookupItem | null>(null);
+  const [selectedAsset, setSelectedAsset] = useState<EntityLookupItem | null>(
+    initialTarget
+      ? {
+          id: initialTarget.assetId,
+          entityType: "ASSET",
+          title: initialTarget.assetLabel,
+          href: `/admin/assets/${initialTarget.assetId}`,
+        }
+      : null,
+  );
+  const [selectedRevision, setSelectedRevision] = useState<AssetRevisionLookupItem | null>(
+    initialTarget
+      ? {
+          id: initialTarget.revisionId,
+          assetId: initialTarget.assetId,
+          revisionNumber: 0,
+          label: initialTarget.revisionLabel,
+          notes: null,
+          representationCount: 0,
+          createdAt: new Date(0).toISOString(),
+        }
+      : null,
+  );
   const [isInitializing, setIsInitializing] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
 
@@ -275,6 +312,22 @@ export function AdminAssetUpload({ initialRequestId }: { initialRequestId?: stri
               All uploaded files will be appended as representations to a specific existing
               revision.
             </p>
+
+            {groupingMode === "APPEND_REPRESENTATIONS" && initialTarget && (
+              <div className="mt-3 border-2 border-ink bg-paper p-3">
+                <p className="font-heading text-[11px] font-bold uppercase text-ink">
+                  Target for this upload
+                </p>
+                <p className="mt-1 font-sans text-xs text-ink/80">
+                  Asset: <strong>{initialTarget.assetLabel}</strong>
+                  <br />
+                  Revision: <strong>{initialTarget.revisionLabel}</strong>
+                </p>
+                <p className="mt-1 font-mono text-[10px] text-ink/60">
+                  {initialTarget.assetId} / {initialTarget.revisionId}
+                </p>
+              </div>
+            )}
 
             {groupingMode === "APPEND_REPRESENTATIONS" && (
               <div className="mt-3">
