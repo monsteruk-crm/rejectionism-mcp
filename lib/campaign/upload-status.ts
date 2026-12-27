@@ -17,6 +17,7 @@ export interface UploadFileStatusDto {
 }
 
 export interface UploadStatusResult {
+  targetingMode: "NEW_ASSETS" | "NEW_REVISION" | "APPEND_REPRESENTATIONS";
   requestId: string;
   status: "OPEN" | "SUBMITTED" | "REVOKED";
   effectiveStatus: "OPEN" | "SUBMITTED" | "REVOKED" | "EXPIRED";
@@ -85,6 +86,7 @@ export async function getUploadRequestStatus(
     }
 
     return ok({
+      targetingMode: request.targetRevisionId ? "APPEND_REPRESENTATIONS" : request.targetAssetId ? "NEW_REVISION" : "NEW_ASSETS",
       requestId: request.id,
       status: request.status,
       effectiveStatus,

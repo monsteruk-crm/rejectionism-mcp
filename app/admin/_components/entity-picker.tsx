@@ -13,6 +13,7 @@ export interface EntityPickerProps {
   onSelect: (item: EntityLookupItem | null) => void;
   selectedItem?: EntityLookupItem | null;
   allowRevisionSelection?: boolean;
+  requireRevision?: boolean;
   onSelectRevision?: (revision: AssetRevisionLookupItem | null) => void;
   selectedRevision?: AssetRevisionLookupItem | null;
 }
@@ -25,6 +26,7 @@ export function EntityPicker({
   onSelect,
   selectedItem,
   allowRevisionSelection = false,
+  requireRevision = false,
   onSelectRevision,
   selectedRevision,
 }: EntityPickerProps) {
@@ -35,9 +37,10 @@ export function EntityPicker({
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
-  // Revisions state
-  const [revisions, setRevisions] = useState<AssetRevisionLookupItem[]>([]);
-  const [revisionsLoading, setRevisionsLoading] = useState(false);
+  const assetId = allowRevisionSelection && onSelectRevision && selectedItem?.entityType === "ASSET" ? selectedItem.id : null;
+  const [loaded, setLoaded] = useState<{id: string; items: AssetRevisionLookupItem[]; failed: boolean} | null>(null);
+  const revisionsLoading = assetId !== null && loaded?.id !== assetId;
+  const revisions = loaded?.id === assetId ? loaded.items : [];
 
   const fetchEntities = async (pageOffset = 0) => {
     setLoading(true);
@@ -63,18 +66,13 @@ export function EntityPicker({
   };
 
   useEffect(() => {
-    if (allowRevisionSelection && selectedItem && selectedItem.entityType === "ASSET" && onSelectRevision) {
-      setRevisionsLoading(true);
-      lookupAssetRevisionsAction({ assetId: selectedItem.id, limit: 20 }).then((res) => {
-        setRevisionsLoading(false);
-        if (res.ok) {
-          setRevisions(res.data.items);
-        }
-      });
-    } else {
-      setRevisions([]);
-    }
-  }, [selectedItem, allowRevisionSelection, onSelectRevision]);
+    if (!assetId) return;
+    let active = true;
+    lookupAssetRevisionsAction({assetId, limit:20}).then(res=>{
+      if(active) setLoaded({id:assetId, items:res.ok ? res.data.items : [], failed:!res.ok});
+    }).catch(()=>{if(active) setLoaded({id:assetId,items:[],failed:true})});
+    return () => {active=false};
+  }, [assetId]);
 
   return (
     <div className="space-y-3 rounded border-2 border-ink bg-paper p-4 text-xs font-sans">
@@ -99,7 +97,7 @@ export function EntityPicker({
         <div className="border border-ink bg-cream p-3">
           <p className="font-heading text-sm font-bold text-ink">{selectedItem.title}</p>
           <p className="font-mono text-[11px] text-ink/70">
-            Type: {selectedItem.entityType} // ID: {selectedItem.id}{" "}
+            Type: {selectedItem.entityType} {"// ID:"} {selectedItem.id}{" "}
             {selectedItem.version !== undefined ? `// v${selectedItem.version}` : ""}
           </p>
 
@@ -107,15 +105,15 @@ export function EntityPicker({
           {allowRevisionSelection && selectedItem.entityType === "ASSET" && onSelectRevision && (
             <div className="mt-3 border-t border-ink/20 pt-2">
               <p className="font-heading text-xs font-bold uppercase text-ink">
-                Select Revision (Optional):
+                {requireRevision ? "Select revision *" : "Select revision (optional)"}
               </p>
               {revisionsLoading ? (
                 <p className="text-xs italic text-ink/60">Loading revisions...</p>
               ) : revisions.length === 0 ? (
-                <p className="text-xs italic text-ink/60">No revisions found.</p>
+                <p className="text-xs italic text-ink/60">{" "}{loaded?.failed ? "Unable to load revisions." : "No revisions found."}</p>
               ) : (
                 <div className="mt-2 space-y-1">
-                  <label className="flex items-center gap-2">
+                  {!requireRevision && <label className="flex items-center gap-2">
                     <input
                       type="radio"
                       name="revisionRadio"
@@ -123,7 +121,7 @@ export function EntityPicker({
                       onChange={() => onSelectRevision(null)}
                     />
                     <span>None (Target whole asset / new revision)</span>
-                  </label>
+                  </label>}
                   {revisions.map((rev) => (
                     <label key={rev.id} className="flex items-center gap-2">
                       <input

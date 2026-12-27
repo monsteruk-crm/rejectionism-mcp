@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
+import { isExternalHttpUrl } from "@/lib/campaign/external-url";
 import { upload } from "@vercel/blob/client";
 import Link from "next/link";
 import {
@@ -22,6 +23,7 @@ import {
 
 interface UploadFormProps {
   uploadToken?: string;
+  draftKey?: string;
   requestId?: string;
   request: PublicUploadRequestDto;
   isAdminInternal?: boolean;
@@ -32,11 +34,15 @@ const MAX_CONCURRENT_TRANSFERS = 3;
 
 export function UploadForm({
   uploadToken,
+  draftKey,
   requestId: directRequestId,
   request,
   isAdminInternal = false,
   initialServerFiles,
 }: UploadFormProps) {
+  const [ready,setReady] = useState(false);
+  const transfers = useRef(0);
+  const queue = useRef<Array<() => void>>([]);
   const [items, setItems] = useState<ClientUploadItem[]>([]);
   const [isSubmittingFinalize, setIsSubmittingFinalize] = useState(false);
   const [finalizeError, setFinalizeError] = useState<string | null>(null);
@@ -58,7 +64,7 @@ export function UploadForm({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const submissionKeyRef = useRef<string | null>(null);
-  const activeSessionKey = directRequestId || uploadToken || "upload_session";
+  const activeSessionKey = directRequestId || draftKey || "";
   const getAuthHeaders = useCallback((): Record<string, string> => {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -75,8 +81,12 @@ export function UploadForm({
   // reservation IDs and verification states from the server.
   useEffect(() => {
     if (completedReceipt) return;
+    // Remove drafts created by older clients that used the capability as a key.
+    if (uploadToken) clearUploadDraft(uploadToken);
+    let active = true;
     const draft = loadUploadDraft(activeSessionKey);
     const restore = (serverFiles: UploadFileStatusDto[]) => {
+      if (!active) return;
       const draftItems = draft?.items ?? [];
       const serverByClientId = new Map(serverFiles.map((file) => [file.clientItemId, file]));
       const restoredItems: ClientUploadItem[] = draftItems.map((m) => {
@@ -158,6 +168,7 @@ export function UploadForm({
         });
       }
       setItems(restoredItems);
+      setReady(true);
       if (draft?.frozenSubmissionKey) {
         submissionKeyRef.current = draft.frozenSubmissionKey;
       }
@@ -175,11 +186,13 @@ export function UploadForm({
       })
       .then((status) => restore(status.files ?? []))
       .catch(() => restore([]));
-  }, [activeSessionKey, completedReceipt, getAuthHeaders, initialServerFiles]);
+    return () => {active=false};
+  }, [activeSessionKey, completedReceipt, getAuthHeaders, initialServerFiles,uploadToken]);
 
   // Save non-secret metadata to sessionStorage on change
   useEffect(() => {
-    if (completedReceipt || items.length === 0) return;
+    if (completedReceipt || !ready) return;
+    if (!items.length) return clearUploadDraft(activeSessionKey);
     saveUploadDraft(activeSessionKey, {
       requestId: activeSessionKey,
       items: items.map((item) => ({
@@ -197,7 +210,7 @@ export function UploadForm({
       frozenSubmissionKey: submissionKeyRef.current ?? undefined,
       updatedAt: Date.now(),
     });
-  }, [items, activeSessionKey, completedReceipt]);
+  }, [items, activeSessionKey, completedReceipt,ready,isSubmittingFinalize]);
 
   const updateItem = useCallback((clientItemId: string, updates: Partial<ClientUploadItem>) => {
     // A payload edit invalidates a frozen submission key: the next attempt must
@@ -212,10 +225,16 @@ export function UploadForm({
   }, []);
 
   const handleFilesSelected = (files: FileList | File[]) => {
+    if (!ready || isSubmittingFinalize) return;
     const newItems: ClientFileItem[] = [];
     const remainingSlots = request.maxItems - items.length;
 
-    for (let i = 0; i < Math.min(files.length, remainingSlots); i++) {
+    if (files.length > remainingSlots) {
+      setFinalizeError("Too many files. Select at most " + remainingSlots + " more items.");
+      return;
+    }
+    setFinalizeError(null);
+    for (let i = 0; i < files.length; i++) {
       const file = files[i];
       if (!file) continue;
 
@@ -245,10 +264,21 @@ export function UploadForm({
     if (newItems.length > 0) {
       submissionKeyRef.current = null;
       setItems((prev) => [...prev, ...newItems]);
-      for (const item of newItems) {
-        processFileUpload(item, item.format || "image/png");
-      }
+      for (const item of newItems) enqueueUpload(item);
     }
+  };
+
+  const enqueueUpload = (item:ClientFileItem) => {
+    updateItem(item.clientItemId,{status:"PREPARING",errorMessage:undefined});
+    const run = () => {
+      transfers.current++;
+      void processFileUpload(item,item.format).finally(()=>{
+        transfers.current--;
+        queue.current.shift()?.();
+      });
+    };
+    if(transfers.current < MAX_CONCURRENT_TRANSFERS) run();
+    else queue.current.push(run);
   };
 
   const processFileUpload = async (item: ClientFileItem, mimeType: string) => {
@@ -303,10 +333,10 @@ export function UploadForm({
         },
       });
       updateItem(item.clientItemId, { status: "VERIFYING", uploadProgress: 100 });
-    } catch (err) {
+    } catch {
       updateItem(item.clientItemId, {
         status: "ERROR",
-        errorMessage: err instanceof Error ? err.message : "Upload transfer failed.",
+        errorMessage: "Transfer could not be confirmed. Check verification or retry the upload.",
       });
       return;
     } finally {
@@ -391,7 +421,7 @@ export function UploadForm({
     items.length > 0 &&
     items.every((item) => {
       if (item.type === "FILE") return item.status === "VERIFIED";
-      if (item.type === "EXTERNAL_URL") return item.externalUrl.trim().startsWith("http");
+      if (item.type === "EXTERNAL_URL") return isExternalHttpUrl(item.externalUrl.trim());
       return false;
     });
 
@@ -410,7 +440,7 @@ export function UploadForm({
 
     const verifiedItems = items.filter((item) => {
       if (item.type === "FILE") return item.status === "VERIFIED" && item.fileId !== null;
-      if (item.type === "EXTERNAL_URL") return item.externalUrl.trim().startsWith("http");
+      if (item.type === "EXTERNAL_URL") return isExternalHttpUrl(item.externalUrl.trim());
       return false;
     });
 
@@ -542,7 +572,7 @@ export function UploadForm({
       </div>
 
       {/* Upload Rows */}
-      <div className="space-y-4">
+      <fieldset disabled={!ready || isSubmittingFinalize} className="min-w-0 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-heading font-bold text-xs uppercase text-ink/80">
             Submission Items ({items.length}/{request.maxItems})
@@ -612,6 +642,7 @@ export function UploadForm({
               </span>
               <button
                 type="button"
+                disabled={item.status==="PREPARING" || item.status==="UPLOADING" || item.status==="VERIFYING"}
                 onClick={() => removeItem(item.clientItemId)}
                 className="cursor-pointer text-xs text-rejection-red hover:underline"
               >
@@ -644,7 +675,8 @@ export function UploadForm({
 
               {item.type === "EXTERNAL_URL" && (
                 <div className="sm:col-span-2">
-                  <label className="block font-heading font-bold uppercase text-ink mb-1">External HTTPS URL *</label>
+                  <label className="block font-heading font-bold uppercase text-ink mb-1">External HTTP or HTTPS URL *</label>
+                  {item.externalUrl && !isExternalHttpUrl(item.externalUrl.trim()) && <p role="alert">Enter a public HTTP or HTTPS link without credentials.</p>}
                   <input
                     type="url"
                     placeholder="https://example.com/asset.png"
@@ -666,6 +698,10 @@ export function UploadForm({
                 />
               </div>
 
+              <label className="block font-heading font-bold uppercase text-ink">
+                Purpose / variant (optional)
+                <input type="text" value={item.variant} onChange={(e)=>updateItem(item.clientItemId,{variant:e.target.value})} className="mt-1 w-full border border-ink bg-cream p-1.5 font-sans font-normal" />
+              </label>
               <div>
                 <label className="block font-heading font-bold uppercase text-ink mb-1">Notes (Optional)</label>
                 <input
@@ -693,6 +729,7 @@ export function UploadForm({
                   {item.status === "ERROR" && (
                     <div className="flex items-center gap-2">
                       <span className="text-rejection-red font-bold">{item.errorMessage || "Error"}</span>
+                      {item.file && <button type="button" className="border border-ink px-2 py-1" onClick={()=>enqueueUpload(item)}>Retry upload</button>}
                       {item.fileId && (
                         <button
                           type="button"
@@ -712,10 +749,10 @@ export function UploadForm({
             )}
           </div>
         ))}
-      </div>
+      </fieldset>
 
       {finalizeError && (
-        <div className="border-2 border-blood-red bg-paper p-4 font-mono text-xs text-rejection-red">
+        <div role="alert" className="border-2 border-blood-red bg-paper p-4 font-mono text-xs text-rejection-red">
           {finalizeError}
         </div>
       )}

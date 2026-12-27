@@ -22,13 +22,14 @@ const NAV_ITEMS = [
 
 export function AdminNav() {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const mobileOpen = openPath === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && mobileOpen) {
-        setMobileOpen(false);
+        setOpenPath(null);
         menuButtonRef.current?.focus();
       }
     };
@@ -36,10 +37,7 @@ export function AdminNav() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
 
-  // Close mobile menu on route changes
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
+  if (openPath !== null && !mobileOpen) setOpenPath(null);
 
   const isActive = (href: string) => {
     if (href === "/admin") {
@@ -68,7 +66,7 @@ export function AdminNav() {
           <button
             ref={menuButtonRef}
             type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
+            onClick={() => setOpenPath(mobileOpen ? null : pathname)}
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-menu"
             className="flex min-h-[44px] min-w-[44px] items-center justify-center border-2 border-ink bg-cream px-3 py-2 font-heading text-xs font-bold uppercase tracking-wider text-ink focus:outline-none focus:ring-2 focus:ring-rejection-red"

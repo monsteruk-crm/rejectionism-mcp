@@ -58,7 +58,7 @@ export interface DerivativeSourceLike {
   mimeType: string | null;
   byteSize: bigint | number | null;
   blobPathname: string | null;
-  checksumSha256?: string | null;
+  uploadFile?: {status: string; verifiedAt: Date | null} | null;
   uploadFileId?: string | null;
 }
 
@@ -82,7 +82,7 @@ export function isEligibleDerivativeSource(source: DerivativeSourceLike): Deriva
       message: "Only verified PNG, JPEG or WebP rasters can be resized. SVG, PDF and ZIP are never rendered.",
     };
   }
-  if ((source.uploadFileId ?? null) === null || (source.checksumSha256 ?? null) === null) {
+  if ((source.uploadFileId ?? null) === null || source.uploadFile?.status !== "ATTACHED" || source.uploadFile.verifiedAt == null) {
     return { ok: false, code: "UNSUPPORTED_SOURCE", message: "The file has no verified metadata." };
   }
   const byteSize = source.byteSize === null ? null : Number(source.byteSize);

@@ -1,7 +1,7 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateFileRequest } from "@/lib/auth/boundaries";
-import { getPrisma } from "@/lib/prisma";
+import { getRepresentationFile } from "@/lib/campaign/representation-file";
 import { StorageUnavailableError } from "@/lib/campaign/storage";
 import { getStorageProvider } from "@/lib/storage/vercel-blob";
 
@@ -51,17 +51,7 @@ export async function GET(
     );
   }
 
-  const prisma = getPrisma();
-  const representation = await prisma.assetRepresentation.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      storageType: true,
-      blobPathname: true,
-      mimeType: true,
-      sourceFilename: true,
-    },
-  });
+  const representation = await getRepresentationFile(id);
 
   if (
     !representation ||

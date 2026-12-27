@@ -293,7 +293,7 @@ export function EntityConnections({
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="border border-ink/40 bg-cream px-1.5 py-0.5 font-heading text-[10px] font-bold uppercase text-ink">
-                          {isOutgoing ? `&rarr; ${rel.relationType}` : `&larr; ${rel.relationType}`}
+                          {isOutgoing ? `→ ${rel.relationType}` : `← ${rel.relationType}`}
                         </span>
                         <span className="font-mono text-[10px] text-ink/60">
                           {otherType.replace(/_/g, " ")}:

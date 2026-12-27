@@ -79,7 +79,7 @@ export function AdminAssetUpload({
                 instructions: "Files uploaded here will be processed directly into the asset register.",
                 expiresAt: data.expiresAt,
                 maxItems: data.maxItems,
-                targetingMode: "NEW_ASSETS",
+                targetingMode: data.targetingMode,
                 status: data.effectiveStatus,
                 allowedMimeTypes: [
                   "image/png",
@@ -209,7 +209,7 @@ export function AdminAssetUpload({
   return (
     <div className="mx-auto max-w-2xl border-2 border-ink bg-paper p-6 shadow-[4px_4px_0px_0px_rgba(13,13,13,1)]">
       <h2 className="border-b-2 border-ink pb-3 font-heading text-2xl font-black uppercase">
-        Step 1: Choose Grouping Mode
+        {initialTarget ? "Add format or size" : "Step 1: Choose Grouping Mode"}
       </h2>
 
       <p className="mt-3 font-sans text-xs text-ink/80">
@@ -223,7 +223,12 @@ export function AdminAssetUpload({
         </div>
       )}
 
-      <div className="mt-6 space-y-4">
+      {initialTarget ? (
+        <div className="mt-4 border-2 border-ink bg-cream p-4">
+          <strong>{initialTarget.assetLabel} · {initialTarget.revisionLabel}</strong>
+          <p className="mt-2 text-sm">Files and links will be added to this revision. Existing files will be kept.</p>
+        </div>
+      ) : (      <div className="mt-6 space-y-4">
         {/* Option 1 */}
         <label
           className={`flex cursor-pointer items-start gap-3 border-2 p-4 transition-colors ${
@@ -281,7 +286,7 @@ export function AdminAssetUpload({
                   label="Select Target Asset *"
                   entityTypes={["ASSET"]}
                   selectedItem={selectedAsset}
-                  onSelect={(item) => setSelectedAsset(item)}
+                  onSelect={(item) => { setSelectedAsset(item);setSelectedRevision(null); }}
                 />
               </div>
             )}
@@ -313,22 +318,6 @@ export function AdminAssetUpload({
               revision.
             </p>
 
-            {groupingMode === "APPEND_REPRESENTATIONS" && initialTarget && (
-              <div className="mt-3 border-2 border-ink bg-paper p-3">
-                <p className="font-heading text-[11px] font-bold uppercase text-ink">
-                  Target for this upload
-                </p>
-                <p className="mt-1 font-sans text-xs text-ink/80">
-                  Asset: <strong>{initialTarget.assetLabel}</strong>
-                  <br />
-                  Revision: <strong>{initialTarget.revisionLabel}</strong>
-                </p>
-                <p className="mt-1 font-mono text-[10px] text-ink/60">
-                  {initialTarget.assetId} / {initialTarget.revisionId}
-                </p>
-              </div>
-            )}
-
             {groupingMode === "APPEND_REPRESENTATIONS" && (
               <div className="mt-3">
                 <EntityPicker
@@ -339,7 +328,7 @@ export function AdminAssetUpload({
                     setSelectedAsset(item);
                     setSelectedRevision(null);
                   }}
-                  allowRevisionSelection={true}
+                  allowRevisionSelection={true} requireRevision
                   selectedRevision={selectedRevision}
                   onSelectRevision={(rev) => setSelectedRevision(rev)}
                 />
@@ -347,8 +336,7 @@ export function AdminAssetUpload({
             )}
           </div>
         </label>
-      </div>
-
+      </div>)}
       <div className="mt-6 border-t border-ink/20 pt-4">
         <button
           type="button"
@@ -356,7 +344,7 @@ export function AdminAssetUpload({
           disabled={isInitializing}
           className="cursor-pointer w-full border-2 border-ink bg-ink py-2.5 font-heading text-xs font-bold uppercase tracking-widest text-cream hover:bg-rejection-red disabled:opacity-50"
         >
-          {isInitializing ? "Initializing..." : "Start Upload Session &rarr;"}
+          {isInitializing ? "Initializing..." : "Start Upload Session →"}
         </button>
       </div>
     </div>

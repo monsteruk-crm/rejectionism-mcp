@@ -68,7 +68,8 @@ describe("vector master eligibility", () => {
     storageType: "BLOB",
     mimeType: "image/svg+xml",
     uploadFileId: "file1",
-    checksumSha256: "c".repeat(64),
+    checksumSha256: null,
+    uploadFile: {status:"ATTACHED",verifiedAt:new Date()},
     byteSize: BigInt(1024),
   };
 
@@ -78,7 +79,7 @@ describe("vector master eligibility", () => {
     expect(isEligibleVectorMasterSource({ ...verified, mimeType: "image/png" })).toBe(false);
     expect(isEligibleVectorMasterSource({ ...verified, mimeType: "application/pdf" })).toBe(false);
     expect(isEligibleVectorMasterSource({ ...verified, uploadFileId: null })).toBe(false);
-    expect(isEligibleVectorMasterSource({ ...verified, checksumSha256: null })).toBe(false);
+    expect(isEligibleVectorMasterSource({ ...verified, uploadFile: {status:"ATTACHED", verifiedAt:null} })).toBe(false);
     expect(isEligibleVectorMasterSource({ ...verified, byteSize: null })).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getPublicUploadRequest } from "@/lib/campaign/upload-requests";
 import { UploadForm } from "../_components/upload-form";
 import {
@@ -89,5 +90,6 @@ export default async function UploadPage({
     submissionReceipt: req.submissionReceipt,
   };
 
-  return <UploadForm uploadToken={token} request={requestDto} />;
+  const draftKey = createHash("sha256").update("upload-draft:" + token).digest("hex");
+  return <UploadForm key={draftKey} draftKey={draftKey} uploadToken={token} request={requestDto} />;
 }

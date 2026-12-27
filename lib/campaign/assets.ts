@@ -379,7 +379,7 @@ export async function getAssetById(
         where: { id },
         include: {
           revisions: {
-            include: { representations: true },
+            include: { representations: {include:{uploadFile: options.derivative ? {select:{status:true,verifiedAt:true}} : false}} },
           },
         },
       }),
@@ -463,30 +463,12 @@ export async function getAssetById(
     }
 
     if (options.derivative) {
-      const requestedId = options.derivative.representationId ?? detail.selection?.matchedRepresentationId ?? null;
-      const source = requestedId
-        ? detail.revisions
-            .flatMap((revision) => revision.representations)
-            .find((representation) => representation.id === requestedId)
-        : (selectedRevision?.representations.find((representation) => representation.isPrimary) ?? null);
-
-      if (!source) {
-        return fail(
-          "NOT_FOUND",
-          requestedId
-            ? "The requested representation does not belong to this asset."
-            : "The asset has no representation to resize.",
-        );
-      }
-
-      const eligibility = isEligibleDerivativeSource({
-        id: source.id,
-        storageType: source.storageType,
-        mimeType: source.mimeType,
-        byteSize: source.byteSize,
-        blobPathname: source.blobPathname,
-        checksumSha256: source.checksumSha256,
-      });
+      const requestedId = options.derivative.representationId ??
+        (detail.selection ? detail.selection.matchedRepresentationId : detail.primaryRepresentationId);
+      const source = item.revisions.flatMap(revision=>revision.representations)
+        .find(rep=>rep.id===requestedId);
+      if (!source) return fail("NOT_FOUND", "No matching representation on this asset.");
+      const eligibility = isEligibleDerivativeSource(source);
       if (!eligibility.ok) {
         return fail(eligibility.code === "SOURCE_TOO_LARGE" ? "UPLOAD_LIMIT_EXCEEDED" : "VALIDATION_ERROR", eligibility.message, {
           representationId: [eligibility.message],

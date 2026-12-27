@@ -130,7 +130,7 @@ fail on asset pages while every other route keeps working.
 - **Authentication**: admin session cookie or `Authorization: Bearer
   <CAMPAIGNOS_PASSWORD>`; capability upload tokens are refused and
   unauthenticated callers never reach the provider.
-- **Eligible sources**: attached, checksum-verified private `BLOB`
+- **Eligible sources**: attached, byte-inspected private `BLOB`
   representations with `image/png`, `image/jpeg` or `image/webp`. SVG, PDF, ZIP,
   animated or multipage images, external URLs and objects above 32 MiB are
   refused. Stored bytes are re-checked against the verified MIME type before

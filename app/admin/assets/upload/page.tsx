@@ -46,6 +46,10 @@ export default async function AdminAssetUploadPage(props: {
     }
   }
 
+  if ((searchParams.assetId !== undefined || searchParams.revisionId !== undefined) && (!initialTarget || requestId)) {
+    return <p role="alert">Cannot confirm the target revision. <Link href="/admin/assets">Choose the artwork again</Link></p>;
+  }
+
   const sessionsRes = await listAdminUploadSessions({ limit: 10, offset });
   const sessions = sessionsRes.ok ? sessionsRes.data.items : [];
 
@@ -77,7 +81,7 @@ export default async function AdminAssetUploadPage(props: {
         </div>
       </div>
 
-      <AdminAssetUpload initialRequestId={requestId} initialTarget={initialTarget} />
+      <AdminAssetUpload key={requestId ?? initialTarget?.revisionId ?? "new"} initialRequestId={requestId} initialTarget={initialTarget} />
 
       <AdminSessionHistory sessions={sessions} currentRequestId={requestId} />
     </div>

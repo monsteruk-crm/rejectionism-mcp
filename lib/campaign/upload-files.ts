@@ -254,6 +254,7 @@ export async function reserveUploadFile(
 export async function authorizeUploadFileTransferByRequestId(
   requestId: string,
   input: { fileId: string },
+  purpose: "ADMIN_INTERNAL" | "CONTRIBUTOR" = "ADMIN_INTERNAL",
 ): Promise<ServiceResult<UploadAuthorizationResult>> {
   const trustedOrigin = getTrustedOrigin();
   if (trustedOrigin === null) {
@@ -268,10 +269,8 @@ export async function authorizeUploadFileTransferByRequestId(
 
     const result = await prisma.$transaction(
       async (tx) => {
-        const lockedRequest = await tx.uploadRequest.findUnique({
-          where: { id: requestId },
-        });
-        if (!lockedRequest) {
+        const lockedRequest = await lockUploadRequestById(tx, requestId);
+        if (!lockedRequest || lockedRequest.purpose !== purpose) {
           throw new Error("NOT_FOUND");
         }
 
@@ -378,7 +377,7 @@ export async function authorizeUploadFileTransfer(
     if (!request) {
       return fail("NOT_FOUND", "Upload request not found.");
     }
-    return authorizeUploadFileTransferByRequestId(request.id, input);
+    return authorizeUploadFileTransferByRequestId(request.id, input, "CONTRIBUTOR");
   } catch (error) {
     return mapUploadFileError(error);
   }

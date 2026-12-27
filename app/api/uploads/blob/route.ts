@@ -1,4 +1,6 @@
 import "server-only";
+import { z } from "zod";
+import { getBlobToken } from "@/lib/storage/blob-config";
 import { NextRequest, NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import {
@@ -21,6 +23,10 @@ import {
  * Vercel Blob client direct upload bridge.
  */
 
+const identifier = z.string().min(1).max(200);
+const internalPayload = z.object({fileId:identifier,requestId:identifier}).strict();
+const transferPayload = z.union([internalPayload, z.object({fileId:identifier,uploadToken:z.string().refine(isRawUploadToken)}).strict()]);
+
 const MAX_BLOB_BODY_BYTES = 32_768;
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -36,6 +42,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   try {
     const jsonResponse = await handleUpload({
+      token: getBlobToken(),
       body: parsed.data,
       request: req,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
@@ -48,20 +55,18 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           throw new Error("Missing clientPayload.");
         }
 
-        let payload: { uploadToken?: string; requestId?: string; fileId?: string };
+        let decoded: unknown;
         try {
-          payload = JSON.parse(clientPayload) as { uploadToken?: string; requestId?: string; fileId?: string };
+          decoded = JSON.parse(clientPayload);
         } catch {
           throw new Error("Invalid clientPayload JSON.");
         }
-
-        const fileId = payload.fileId;
-        if (!fileId || typeof fileId !== "string") {
-          throw new Error("Invalid fileId in clientPayload.");
-        }
-
+        const result = transferPayload.safeParse(decoded);
+        if (!result.success) throw new Error("Invalid fileId or upload credentials.");
+        const payload = result.data;
+        const { fileId } = payload;
         let auth;
-        if (payload.uploadToken && isRawUploadToken(payload.uploadToken)) {
+        if ("uploadToken" in payload) {
           auth = await authorizeUploadFileTransfer(payload.uploadToken, { fileId });
         } else if (payload.requestId) {
           const cookieHeader = req.headers.get("cookie") ?? "";
@@ -101,14 +106,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           return;
         }
 
-        let parsedPayload: { requestId?: string; fileId?: string };
+        let parsedPayload: z.infer<typeof internalPayload>;
         try {
-          parsedPayload = JSON.parse(tokenPayload) as { requestId?: string; fileId?: string };
+          parsedPayload = internalPayload.parse(JSON.parse(tokenPayload));
         } catch {
-          return;
-        }
-
-        if (!parsedPayload.requestId || !parsedPayload.fileId) {
           return;
         }
 
@@ -133,8 +134,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       status: 200,
       headers: UPLOAD_SECURITY_HEADERS,
     });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to handle upload.";
-    return errorJsonResponse("UPLOAD_FAILED", message, 400);
+  } catch {
+    return errorJsonResponse("UPLOAD_FAILED", "Unable to authorize this upload.", 400);
   }
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { getBlobToken } from "@/lib/storage/blob-config";
 import { createHash } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
 
@@ -43,6 +44,7 @@ const BASELINE_MIGRATIONS = [
   "20260907130000_upload_request_purpose",
   "20260910100000_campaign_memory_entity_type",
   "20260910100100_campaign_memory",
+  "20261227090000_asset_representation_vector_master",
 ];
 
 export function computeUrlFingerprint(rawUrl: string | undefined): string | null {
@@ -65,7 +67,7 @@ export function computeUrlFingerprint(rawUrl: string | undefined): string | null
 export async function checkReadiness(): Promise<ReadinessReport> {
   const dbUrl = process.env.MCP_PRISMA_DATABASE_URL;
   const fingerprint = computeUrlFingerprint(dbUrl);
-  const blobConfigured = typeof process.env.BLOB_READ_WRITE_TOKEN === "string" && process.env.BLOB_READ_WRITE_TOKEN.length > 0;
+  const blobConfigured = Boolean(getBlobToken());
 
   if (!dbUrl) {
     return {

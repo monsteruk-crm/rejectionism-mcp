@@ -162,7 +162,7 @@ curl -H "Authorization: Bearer $CAMPAIGNOS_PASSWORD" \
 
 The route generates the copy on demand: PNG or WebP, fitted inside the box,
 never enlarged, never cropped, transparency preserved, metadata stripped, and
-at most 4096 px per axis. Only attached, checksum-verified private PNG, JPEG and
+at most 4096 px per axis. Only attached, byte-inspected private PNG, JPEG and
 WebP sources are eligible; SVG, PDF, ZIP, animated/multipage images, external
 links and oversized objects are refused. Nothing is stored and no revision or
 Activity row is created.

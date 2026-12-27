@@ -1,4 +1,5 @@
 import "server-only";
+import { getBlobToken } from "@/lib/storage/blob-config";
 import { del, get, head, BlobAccessError, BlobNotFoundError } from "@vercel/blob";
 import {
   BlobStorageProvider,
@@ -87,7 +88,7 @@ async function collectPrefix(
 }
 
 export function createVercelBlobProvider(
-  token: string | undefined = process.env.BLOB_READ_WRITE_TOKEN,
+  token: string | undefined = getBlobToken(),
 ): BlobStorageProvider {
   return {
     async head(pathname: string): Promise<StorageHeadResult | null> {

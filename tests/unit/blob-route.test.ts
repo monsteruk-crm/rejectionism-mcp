@@ -168,6 +168,16 @@ describe("Vercel Blob client upload bridge", () => {
     expect(storage.authorizeUploadFileTransfer).not.toHaveBeenCalled();
   });
 
+  it("rejects mixed credentials and extra callback properties before service access", async () => {
+    await callRoute({type:"blob.generate-client-token"});
+    const mixed = JSON.stringify({requestId: REQUEST_ID,fileId: FILE_ID,uploadToken: RAW_TOKEN});
+    await expect(sdk.captured!.onBeforeGenerateToken(BLOB_PATHNAME,mixed)).rejects.toThrow();
+    await sdk.captured!.onUploadCompleted!({blob:{pathname:BLOB_PATHNAME},tokenPayload:mixed});
+    expect(storage.authorizeUploadFileTransfer).not.toHaveBeenCalled();
+    expect(storage.authorizeUploadFileTransferByRequestId).not.toHaveBeenCalled();
+    expect(storage.loadUploadFileForCallback).not.toHaveBeenCalled();
+  });
+
   it("requires an admin session for the internal requestId path", async () => {
     const payload = JSON.stringify({ requestId: REQUEST_ID, fileId: FILE_ID });
 

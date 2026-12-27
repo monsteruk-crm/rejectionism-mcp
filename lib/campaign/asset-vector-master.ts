@@ -17,7 +17,7 @@ import { Prisma } from "@/app/generated/prisma/client";
  *
  * Eligibility for this initial path is a **verified uploaded SVG only**:
  * a private BLOB representation with a server-verified `image/svg+xml` MIME
- * type, an attached upload file, and a stored checksum. External URL
+ * type, an attached upload file, and a verification timestamp. External URL
  * references stay unverified by design, so they cannot hold the role.
  *
  * Concurrency follows the primary pattern: the parent Asset version is the
@@ -31,7 +31,7 @@ export interface VectorMasterCandidate {
   storageType: string;
   mimeType: string | null;
   uploadFileId?: string | null;
-  checksumSha256?: string | null;
+  uploadFile?: {status: string; verifiedAt: Date | null} | null;
   byteSize?: bigint | number | null;
 }
 
@@ -45,7 +45,7 @@ export function isEligibleVectorMasterSource(candidate: VectorMasterCandidate): 
     candidate.storageType === "BLOB" &&
     candidate.mimeType === "image/svg+xml" &&
     (candidate.uploadFileId ?? null) !== null &&
-    (candidate.checksumSha256 ?? null) !== null &&
+    candidate.uploadFile?.status === "ATTACHED" && candidate.uploadFile.verifiedAt != null &&
     (candidate.byteSize ?? null) !== null
   );
 }
@@ -139,7 +139,7 @@ export async function setAssetVectorMaster(
             storageType: true,
             mimeType: true,
             uploadFileId: true,
-            checksumSha256: true,
+            uploadFile: { select: {status:true, verifiedAt:true} },
             byteSize: true,
           },
         });

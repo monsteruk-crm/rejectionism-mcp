@@ -2,7 +2,7 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { authenticateFileRequest } from "@/lib/auth/boundaries";
-import { getPrisma } from "@/lib/prisma";
+import { getRepresentationFile } from "@/lib/campaign/representation-file";
 import { detectMimeTypeFromBytes } from "@/lib/campaign/file-validation";
 import {
   DERIVATIVE_MAX_INPUT_BYTES,
@@ -77,19 +77,7 @@ export async function GET(
     );
   }
 
-  const representation = await getPrisma().assetRepresentation.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      storageType: true,
-      mimeType: true,
-      byteSize: true,
-      blobPathname: true,
-      checksumSha256: true,
-      uploadFileId: true,
-      sourceFilename: true,
-    },
-  });
+  const representation = await getRepresentationFile(id);
 
   if (!representation) {
     return errorJson("NOT_FOUND", "Representation not found.", 404);

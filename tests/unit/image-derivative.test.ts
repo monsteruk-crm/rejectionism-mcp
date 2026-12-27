@@ -36,7 +36,8 @@ const ELIGIBLE_SOURCE = {
   mimeType: "image/png",
   byteSize: 4096,
   blobPathname: "campaignos/uploads/req_1/file_1.png",
-  checksumSha256: "a".repeat(64),
+  checksumSha256: null,
+    uploadFile: {status:"ATTACHED",verifiedAt:new Date()},
   uploadFileId: "file_1",
 };
 
@@ -56,7 +57,7 @@ describe("derivative source eligibility", () => {
     expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "application/pdf" }).ok).toBe(false);
     expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, mimeType: "application/zip" }).ok).toBe(false);
     expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, uploadFileId: null }).ok).toBe(false);
-    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, checksumSha256: null }).ok).toBe(false);
+    expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, uploadFile: {status:"ATTACHED", verifiedAt:null} }).ok).toBe(false);
     expect(isEligibleDerivativeSource({ ...ELIGIBLE_SOURCE, blobPathname: null }).ok).toBe(false);
   });
 
