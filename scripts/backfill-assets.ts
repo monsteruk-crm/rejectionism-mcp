@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./lib/environment.mjs";
 import { backfillLegacyAssets } from "../lib/campaign/asset-backfill";
 
 async function main() {

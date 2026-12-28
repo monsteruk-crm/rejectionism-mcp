@@ -80,3 +80,13 @@ Canonical repository documentation is the durable project memory. Agent/local me
 Update external agent memory only when the user explicitly requests it and the memory provider permits it. A routine documentation update does not authorize an external memory write. Prefer short, scoped notes pointing to canonical files, with checkout and date, over copying entire documents. Follow provider-specific update rules; do not edit generated memory registries directly.
 
 Never store credentials, tokens, connection strings, personal data, production payloads, raw transient logs, or speculative conclusions in memory. Do not turn a one-time success into a permanent health claim. When a remembered fact is stale, correct canonical documentation first and submit a memory correction only when authorized.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

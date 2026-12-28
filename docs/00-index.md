@@ -15,6 +15,7 @@ Read [agent rules](../AGENTS.md), [status](STATUS.md), and [project context](PRO
   - [ADR 0006: Internal Upload Sessions, Purpose Separation, and Shared Recovery](adr/0006-internal-upload-sessions-and-recovery.md)
   - [ADR 0007: CampaignOS Persistent Cross-Tool Memory](adr/0007-campaignos-persistent-cross-tool-memory.md)
   - [ADR 0008: Human-Only Permanent Deletion with a Shared Archive Lifecycle](adr/0008-human-only-permanent-deletion.md)
+  - [ADR 0009: Prisma 8 Contract-First Adoption](adr/0009-prisma-8-contract-adoption.md)
 
 ## Runbooks & Operations
 

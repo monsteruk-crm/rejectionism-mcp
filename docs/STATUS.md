@@ -48,8 +48,9 @@ Updated: 2026-12-28.
   - The Admin Memory list displays matching records and preserves filters through pagination. Memory expiry and search filters apply before sorting. Context packs report omissions from memory and authority warnings independently.
   - Durable, provenance-bearing CampaignMemory records are shared by Admin and eight MCP tools; stable keys transfer atomically to successors and context packs return persisted category, confidence, source, URL, and version metadata.
 - **Database Architecture**:
-  - Prisma 7 schema with 16 campaign domain models plus the bootstrap User model and 9 authored migrations.
+  - Prisma 7.10.0 schema with 16 campaign domain models plus the bootstrap User model and 9 authored migrations (current runtime: `prisma/schema.prisma`, `prisma7.config.ts`, `@prisma/client`, `@prisma/adapter-pg`, `app/generated/prisma/`).
   - Integer-based optimistic concurrency (`version`) and transactional audit logging on all mutations.
+  - ADR 0009 records the accepted Prisma 8.0.1 contract-first adoption architecture, contract/migration-baseline and Next.js emission strategy, shared environment-loading policy and fail-closed marker-based test-target identity. The Prisma 8 runtime cutover is **not yet applied**; no Prisma 8 packages, contract artifacts or migration graph are committed.
 
 ## Verification evidence
 
@@ -80,6 +81,30 @@ Chrome at `http://localhost:3159` exercised all six registers and Memory through
 
 **Acceptance remains partial.** Private-file deletion, provider recovery and selective representation removal remain blocked. The full manual runbook, concurrent upload/archive interleavings and deployed behavior are unverified.
 
+### Prisma 8 adoption groundwork and safety fixes (2026-12-28)
+
+Phase 1 feasibility audit completed against the installed `@prisma/orm-postgres` 8.0.1 skill and an external scratch install of Prisma 8.0.1 (CLI, database package, platform peer packages and `pg`). Capabilities required by this repository — interactive transactions with isolation/timeouts and savepoints, raw SQL, `FOR SHARE`/`FOR UPDATE` locking, bulk writes/upserts/aggregates/relations, optimistic concurrency, partial unique indexes, authored CHECK constraints, native enums, JSON/BigInt/DateTime/nullable fields, generated types, Next.js connection reuse and script teardown — are supported. In the scratch environment, `prisma7Schema` emission omitted authored CHECK constraints and partial indexes that live only in migrations, while `contract infer` from a disposable loopback PostgreSQL 18 schema built from the nine migrations preserved all 22 models, 15 native enums, 25 `@@check` constraints and 67 indexes (including the three partial unique indexes). No Prisma 8 dependency, config, contract or migration was added to this repository; runtime remains Prisma 7.10.0.
+
+Implemented and verified in this task:
+
+- Shared environment-loading policy (`scripts/lib/env-policy.mjs`, used by `scripts/lib/environment.mjs`, `prisma7.config.ts`, `prisma/seed.ts`, `scripts/backfill-assets.ts` and scripts): explicit `--env-file` / `CAMPAIGNOS_TEST_ENV_FILE` / `DOTENV_CONFIG_PATH`, then `.env.local` then `.env` outside production; production loads no default files; inherited variables win; `.env.development.local` (0 bytes in this checkout) is never read by CLI/scripts. Shell has no database/Prisma/CampaignOS override variables (key names checked without values).
+- Fail-closed marker-based test-target identity (`scripts/lib/test-target.mjs`, `scripts/mark-test-target.mjs`, updated `scripts/test-integration.mjs`): server-side read-only identity probe of test and operational targets, `campaignos_guard.campaignos_test_target_marker` outside the required `public` application schema, disposable acknowledgement required, same marker abort, missing/malformed/unreachable operational probe abort, no URLs/credentials/tokens in errors. Covered by new unit tests (same target, distinct target, missing marker, malformed URL, credential-routed, pooled/direct, schema selection, operational probe failure, secret non-disclosure).
+
+Checks run on 2026-12-28 (repository checkout at `723e062` plus uncommitted task changes):
+
+- `pnpm type-check`, `pnpm lint`, `pnpm format:check`, `git diff --check`: passed.
+- `pnpm test`: 447 unit tests in 43 files passed (includes 40 env/target tests; previously 417).
+- `pnpm build` (Prisma 7 generate + Next.js production build): passed.
+- `pnpm db:validate`: schema valid. `pnpm exec prisma migrate status --config prisma7.config.ts` using `.env.local` under the shared policy without manual credential injection: 9 migrations found, database schema up to date (read-only status; no writes).
+- Independent recheck (2026-12-28) on loopback PostgreSQL 18, port 55449, separate `cleanqa` and `postgres` databases. Moving the marker outside `public` fixed P3005 on an empty target. All nine migrations, backfill, seed, 110 integration and 450 unit tests passed. Run the build separately because it regenerates the Prisma client.
+- Disposable integration target: local loopback PostgreSQL 18 cluster (`127.0.0.1:55433`, database `campaignos_it`, created for this task; marker table written there only with `--confirm-disposable`). Target guard passed after read-only identity probe of the operational URL (no marker there), and `pnpm test:integration` applied/checked migrations, backfill and seed then passed 110 integration tests in 15 files. No writes were performed against shared, deployed or operational databases.
+- Not run in this pass: Prisma 8 contract emission/validation in-repo (no Prisma 8 project yet), application server gates (`/api/health`, `/api/readiness`, MCP smoke, Admin reads), and Prisma 8 runtime/migration adoption.
+
+### Remaining Prisma 8 cutover work (ADR 0009)
+
+The runtime migration is not started: ~1,000 Prisma call sites across 28 `lib/campaign` files, Admin/MCP callers, scripts, 15 integration suites and unit-test mocks still use the Prisma 7 generated client and `$queryRaw`/`P2002` APIs. The next decision is authorization to begin the staged cutover: install Prisma 8.0.1 packages (removing Prisma 7 CLI/client in the same step), commit the reviewed inferred contract and emitted artifacts, re-emit in build/prebuild, then migrate domain services and tests preserving transaction/locking/audit semantics, verified on a disposable database before any authorized operational `db sign`.
+
 ## Deferred work
 
+- [ ] **Complete Prisma 8 runtime cutover (ADR 0009).** Install Prisma 8.0.1 packages, commit contract + emitted artifacts, migrate all query call sites and tests with parity verification on a disposable database, and perform separately authorized operational `db sign`/adoption. Contract emission/validation and runtime migration have not been executed in this checkout yet.
 - [ ] **Publish selected assets on public websites.** Keep the Blob store private. Let an administrator explicitly publish an approved PNG or WebP representation at a stable website URL. Limit anonymous reads to the published file. Keep masters, other sizes and future revisions private by default. Define how approval changes, replacement, unpublishing and cache invalidation work. Verify anonymous access before publication, while published and after withdrawal. Record the public access decision in an ADR before implementation.

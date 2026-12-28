@@ -9,7 +9,7 @@ A database backup alone does NOT back up binary assets stored in Vercel Blob, an
 ## Prerequisites & Security
 
 - **Target Isolation**: Never restore into an active operational database without explicit operator authorization.
-- **Credential Hygiene**: Load credentials via environment variables (`PGPASSWORD` or connection strings). Never hardcode credentials in scripts, command histories, or shared artifacts.
+- **Credential Hygiene**: Load credentials via environment variables (`PGPASSWORD` or connection strings). Never hardcode credentials in scripts, command histories, or shared artifacts. Scripts use the shared environment policy (`scripts/lib/env-policy.mjs`): inherited variables win, `.env.local` then `.env` are loaded outside production, and production loads no default files (pass variables explicitly there).
 - **Tooling**: Use `pg_dump` and `pg_restore` matching the PostgreSQL major version of the database cluster.
 
 ---
@@ -17,6 +17,8 @@ A database backup alone does NOT back up binary assets stored in Vercel Blob, an
 ## 1. Database Backup Procedure
 
 ### Step 1: Compute Target Fingerprint and Verify Identity
+
+> The fingerprint below hashes only the normalized URL shape (host/port/database/schema); it is a shape identifier, not proof of physical database identity. For test-target isolation the marker-based guard in `scripts/lib/test-target.mjs` is used instead (ADR 0009).
 
 ```bash
 # Normalize and fingerprint current database URL

@@ -4,7 +4,7 @@ Use pnpm 8.15.7 and a Prisma-compatible Node release: **20.19+**, **22.12+**, or
 
 ## Setup
 
-1. Copy `.env.example` to `.env.local` (or configure your development database):
+1. Copy `.env.example` to `.env.local` (or configure your development database). `.env.local` is the canonical local source for development, the Prisma CLI and standalone scripts:
    ```bash
    cp .env.example .env.local
    ```
@@ -26,9 +26,30 @@ Run `pnpm db:deploy` before `pnpm dev` whenever the checkout contains migrations
 
 ---
 
+## Environment Loading Policy
+
+Node scripts (the Prisma CLI config, seed/backfill/cleanup CLIs, test runners) load environment files through one shared policy in `scripts/lib/env-policy.mjs`, also wrapped by `scripts/lib/environment.mjs`:
+
+1. explicit `--env-file <path>` or `--env-file=<path>` (missing file throws);
+2. `CAMPAIGNOS_TEST_ENV_FILE` (test runners only);
+3. `DOTENV_CONFIG_PATH`;
+4. development/test default: `.env.local`, then `.env`;
+5. production (`NODE_ENV=production`): no default files are loaded — only inherited process variables and an explicit file are used.
+
+Inherited environment variables always win (`override: false`), and `.env.local` beats `.env`. Next.js development may itself load `.env.development.local`; the CLI and standalone scripts never read that file, so keep database and credential overrides in `.env.local` only. Do not duplicate secrets across files, commit `.env*` files, or print/hash secret values into logs.
+
+- **Development / CLI / scripts:** put variables in `.env.local`; it works without manual exports.
+- **Integration tests:** use separate `TEST_MCP_PRISMA_DATABASE_URL` and `CAMPAIGNOS_TEST_*` variables; never reuse operational values.
+- **CI:** provide variables through the CI environment (inherited variables win) or an explicit `--env-file`.
+- **Production:** configure variables in the hosting platform (Vercel Project Settings); production ignores local `.env*` files unless a file is passed explicitly.
+
+`prisma/seed.ts`, `scripts/backfill-assets.ts`, `scripts/cleanup-upload-files.ts` and the test/verification scripts all import this loader. Run `NODE_ENV=production` checks with no `.env.local` present or via CI environment to verify production behavior.
+
+---
+
 ## Prisma Database Operations
 
-All Prisma scripts use `prisma7.config.ts`. Inherited variables take precedence, followed by `.env.local` and then `.env`. Check the target with `pnpm prisma migrate status --config prisma7.config.ts` before applying migrations.
+All Prisma 7 scripts use `prisma7.config.ts` (Prisma 8 contract-first adoption is accepted in [ADR 0009](../adr/0009-prisma-8-contract-adoption.md) with the runtime cutover pending; the current checkout still runs Prisma 7.10.0). Use the environment loading policy above; inherited variables win, and `.env.local` works without manual credential injection. Check the target with `pnpm prisma migrate status --config prisma7.config.ts` before applying migrations.
 
 ```bash
 # Validate Prisma schema
@@ -104,8 +125,13 @@ pnpm test
 # Run tests in watch mode
 pnpm test:watch
 
+# One-time on an authorized disposable test database: write the disposable target marker.
+CAMPAIGNOS_TEST_DISPOSABLE=1 TEST_MCP_PRISMA_DATABASE_URL=postgresql://... \
+  node scripts/mark-test-target.mjs --confirm-disposable
+
 # Apply migrations and seed data, then run integration tests. TEST_MCP_PRISMA_DATABASE_URL
 # must be a disposable PostgreSQL database and must differ from MCP_PRISMA_DATABASE_URL.
+# The guard proves identity via the server-side marker (see Target Identity below).
 CAMPAIGNOS_TEST_DISPOSABLE=1 TEST_MCP_PRISMA_DATABASE_URL=postgresql://... pnpm test:integration
 
 # Run MCP protocol suite (tool discovery + echo parity on both paths)
@@ -127,22 +153,36 @@ pnpm test:client -- http://localhost:3000 --test-writes --disposable-database
 
 The default smoke command is a release gate: tool registration, `echo`, database connectivity, and required campaign reads must succeed with the documented structured response shape. It exits nonzero for degraded results. Write mode creates a uniquely identified work item, requires the disposable-database acknowledgement, and must never target persistent operational data.
 
-The integration harness refuses to run without `CAMPAIGNOS_TEST_DISPOSABLE=1` and `TEST_MCP_PRISMA_DATABASE_URL`, or when the test target matches `MCP_PRISMA_DATABASE_URL` after normalization. It does not reset or drop the target. Tests remove run-specific records, while deterministic seed fixtures remain for subsequent idempotent runs.
+The integration harness refuses to run without `CAMPAIGNOS_TEST_DISPOSABLE=1` and `TEST_MCP_PRISMA_DATABASE_URL`, and fails closed unless target identity is proven by the marker described below. It does not reset or drop the target. Tests remove run-specific records, while deterministic seed fixtures remain for subsequent idempotent runs.
 
-**Target-identity limits.** `scripts/lib/test-target.mjs` compares host, port, database, and schema; it drops credentials and ignores other query parameters. Two different URLs can therefore reach the same physical database and still compare as "different":
+### Target Identity and Isolation
 
-- a DNS alias, container name, tunnelled port, or proxy that maps to the same server;
-- an IP address versus a hostname for the same host;
-- differing `?sslmode=`/`?options=` parameters with the same database and schema.
+URL normalization (host, port, database, schema) is only a non-secret _shape_ fingerprint — it is not proof of a physical target. Credential-routed Prisma Postgres URLs (for example `db.prisma.io:5432`) can have identical shapes while reaching different databases, and aliases, proxies, tunneled ports or pooled/direct endpoints can reach the same database under different URLs.
 
-The comparison is a guardrail, not proof of physical isolation. Confirm target identity independently (server host, database name, and a marker row you control) before authorizing any integration or write run.
+`scripts/lib/test-target.mjs` proves identity server-side with an application-controlled marker table, `campaignos_guard.campaignos_test_target_marker`. Both URLs must use `public` as the active application schema. Use separate databases. Marker creation requires schema creation privileges and leaves `public` empty for the first migration (avoiding P3005).
+
+1. On an **explicitly authorized disposable target only**, create the single marker row:
+   ```bash
+   CAMPAIGNOS_TEST_DISPOSABLE=1 TEST_MCP_PRISMA_DATABASE_URL=postgresql://... \
+     node scripts/mark-test-target.mjs --confirm-disposable
+   ```
+   This is a database write. The script requires both the env acknowledgement and `--confirm-disposable`, and never prints URLs or tokens.
+2. Before an integration run the guard opens read-only connections to both the test and operational URLs, reads `current_database()`, `current_schema()` and the marker row (if present), and validates both server identities. A successful connection is treated only as "connection works"; it never proves target identity by itself.
+3. The run aborts if:
+   - `CAMPAIGNOS_TEST_DISPOSABLE=1` is missing;
+   - the test target has no marker, or the marker is malformed or not `disposable`;
+   - the operational target cannot be read (the guard requires a read-only probe of `MCP_PRISMA_DATABASE_URL`);
+   - both connections see the same marker token (same physical database/schema, including aliases, pooled/direct endpoints and credential-routed URLs with identical shapes).
+4. Distinct marker tokens or an unmarked operational database prove distinct targets even when both databases use the same default database/schema names. Errors never contain credentials, raw URLs or marker tokens.
+
+**Remaining limitations.** The marker proves database-scoped identity for the role used by each URL; it assumes that role can read the marker table when present (a permission error fails closed). It requires the operational target to be reachable to prove distinction. It cannot prove that a database is free of other shared usage outside CampaignOS. Never write a marker to a shared, deployed or operational database without explicit authorization; if a disposable target cannot be marked safely, integration tests remain blocked.
 
 ### Integration Harness Behavior
 
 `scripts/test-integration.mjs` is self-configuring — no shell exports required:
 
-- It resolves both targets from the canonical `.env.local`: `TEST_MCP_PRISMA_DATABASE_URL` (disposable test database) and `MCP_PRISMA_DATABASE_URL` (operational target used only for the isolation check). Inherited environment variables take precedence when set, but the file is the source of truth; stale `DATABASE_URL` values in the shell cannot defeat the check.
-- It runs, in order: `pnpm db:deploy` (apply migrations), `pnpm db:backfill-assets` (idempotent legacy backfill), `pnpm db:seed`, then the Vitest integration suites. Child processes receive `MCP_PRISMA_DATABASE_URL` set to the test target.
+- It resolves both targets through the shared environment policy (canonical `.env.local`, inherited variables win): `TEST_MCP_PRISMA_DATABASE_URL` (disposable test database) and `MCP_PRISMA_DATABASE_URL` (operational target used only for the read-only identity probe). Stale variables for other database names in the shell cannot defeat the check.
+- It verifies the marker-based target identity, then runs, in order: `pnpm db:deploy` (apply migrations), `pnpm db:backfill-assets` (idempotent legacy backfill), `pnpm db:seed`, then the Vitest integration suites. Child processes receive `MCP_PRISMA_DATABASE_URL` set to the test target.
 - `vitest.integration.config.ts` runs test files sequentially (they share one database), with 240s per-test/hook timeouts for remote-database latency.
 
 ### Server-Only Script Convention
@@ -153,7 +193,7 @@ The comparison is a guardrail, not proof of physical isolation. Confirm target i
 tsx --conditions=react-server <script.ts>
 ```
 
-This is already configured for `db:seed` (via `prisma7.config.ts`) and `db:backfill-assets` (via `package.json`). The `--conditions` flag maps `server-only` to its empty entry, matching Next.js server behavior; the seed additionally allows up to 120s for its single atomic transaction because it performs ~200 sequential queries and remote PostgreSQL latency can exceed the default 20s interactive-transaction budget.
+This is already configured for `db:seed` (via `prisma7.config.ts`) and `db:backfill-assets` (via `package.json`). The `--conditions` flag maps `server-only` to its empty entry, matching Next.js server behavior; the seed additionally allows up to 120s for its single atomic transaction because it performs ~200 sequential queries and remote PostgreSQL latency can exceed the default 20s interactive-transaction budget. Both scripts load `.env.local`/`.env` through `scripts/lib/environment.mjs` under the shared policy above.
 
 ---
 

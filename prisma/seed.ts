@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "../scripts/lib/environment.mjs";
 import { seedCampaignData } from "../lib/campaign/seed";
 
 async function main() {

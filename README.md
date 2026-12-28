@@ -54,6 +54,8 @@ Configure the following five environment variables:
 MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaignos
 
 # Disposable PostgreSQL database URL for integration tests (must differ from operational URL)
+# The integration guard proves target identity with an application marker in the
+# test database (see the local development runbook and ADR 0009).
 TEST_MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaignos_test
 
 # Shared credential: admin login password and MCP Bearer token (32-256 characters)
@@ -67,6 +69,18 @@ REJECTIONISM_BLOB_READ_WRITE_TOKEN=vercel_blob_rw_xxxxxxxxxxxx
 # Application origin used for auth and capability URL construction (HTTPS in production)
 CAMPAIGNOS_BASE_URL=http://localhost:3000
 ```
+
+### Environment File Loading Policy
+
+`.env.local` is the canonical local source for development, the Prisma CLI and standalone scripts. All scripts load environment files through one shared policy (`scripts/lib/env-policy.mjs`):
+
+1. explicit `--env-file <path>` / `--env-file=<path>`
+2. `CAMPAIGNOS_TEST_ENV_FILE` (test runners only)
+3. `DOTENV_CONFIG_PATH`
+4. development/test default: `.env.local`, then `.env`
+5. production (`NODE_ENV=production`): no default files — only inherited process environment variables and an explicit file are used
+
+Inherited environment variables always win, and `.env.local` beats `.env`. Next.js development may additionally load its own `.env.development.local`; the CLI and standalone scripts never read that file. Do not duplicate secrets across files, commit `.env*` files, or print secret values. `TEST_MCP_PRISMA_DATABASE_URL` and `CAMPAIGNOS_TEST_*` variables are separate from operational variables (`MCP_PRISMA_DATABASE_URL`, `CAMPAIGNOS_*`).
 
 ---
 

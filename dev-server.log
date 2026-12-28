@@ -812,3 +812,58 @@ Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allow
  GET /admin 200 in 938ms (next.js: 17ms, application-code: 921ms)
   Reload env: .env.local
  GET /admin 200 in 2.2s (next.js: 796ms, application-code: 1431ms)
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.170:3000
+- Environments: .env.local
+✓ Ready in 223ms
+⚠ Warning: Next.js ignored package-lock.json in /home/lisophorm because it is outside the current Git repository (/home/lisophorm/WebstormProjects/rejectionism-mcp).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.ts took 35ms
+⨯ Another next dev server is already running.
+
+- Local:        http://localhost:3118
+- PID:          210983
+- Dir:          /home/lisophorm/WebstormProjects/rejectionism-mcp
+- Log:          .next/dev/logs/next-development.log
+
+You can access the existing server at http://localhost:3118,
+or run kill 210983 to stop it and start a new one.
+[?25h
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.170:3000
+- Environments: .env.local
+✓ Ready in 247ms
+⚠ Warning: Next.js ignored package-lock.json in /home/lisophorm because it is outside the current Git repository (/home/lisophorm/WebstormProjects/rejectionism-mcp).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.ts took 28ms
+⨯ Another next dev server is already running.
+
+- Local:        http://localhost:3118
+- PID:          213473
+- Dir:          /home/lisophorm/WebstormProjects/rejectionism-mcp
+- Log:          .next/dev/logs/next-development.log
+
+You can access the existing server at http://localhost:3118,
+or run kill 213473 to stop it and start a new one.
+[?25h
+▲ Next.js 16.3.4 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.0.170:3000
+- Environments: .env.local
+✓ Ready in 229ms
+⚠ Warning: Next.js ignored package-lock.json in /home/lisophorm because it is outside the current Git repository (/home/lisophorm/WebstormProjects/rejectionism-mcp).
+ To use this directory, set `turbopack.root` in your Next.js config.
+
+✓ Running next.config.ts took 25ms
+
+ GET / 200 in 521ms (next.js: 393ms, application-code: 127ms)
+ GET /admin 200 in 902ms (next.js: 737ms, application-code: 165ms)
+ GET /login 200 in 110ms (next.js: 54ms, application-code: 56ms)
+ GET /login 200 in 16ms (next.js: 3ms, application-code: 13ms)
+ GET /admin 200 in 1035ms (next.js: 53ms, application-code: 983ms)
+ POST /login 200 in 1172ms (next.js: 92ms, application-code: 1080ms)
+  └─ ƒ loginAction({}) in 12ms app/login/actions.ts
