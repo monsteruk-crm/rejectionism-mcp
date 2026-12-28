@@ -1,6 +1,10 @@
 import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { AdminServiceError } from "../../_components/service-error";
+import { ArchivedBanner } from "../../_components/scope-tabs";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { DeletionPanel } from "../../_components/deletion-panel";
+import { archiveEntityAction, restoreEntityAction } from "../../lifecycle-actions";
 import { notFound } from "next/navigation";
 import { getCanonEntryById, getRelationships } from "@/lib/campaign";
 import { getPrisma } from "@/lib/prisma";
@@ -68,13 +72,44 @@ export default async function EditCanonEntryPage(props: { params: Promise<{ id: 
           <span className="font-heading text-xs font-bold uppercase text-ink">
             Category: {entry.category}
           </span>
-          <span className="font-mono text-xs text-ink/70">Version {entry.version}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs text-ink/70">Version {entry.version}</span>
+            <LifecycleButton
+              action={entry.archivedAt === null ? archiveEntityAction : restoreEntityAction}
+              entityType="CANON_ENTRY"
+              id={entry.id}
+              expectedVersion={entry.version}
+              mode={entry.archivedAt === null ? "archive" : "restore"}
+              recordLabel={entry.key}
+              returnPath="/admin/canon"
+              compact
+            />
+          </div>
         </div>
 
-        <EditCanonForm entry={entry} />
+        {entry.archivedAt !== null ? (
+          <div className="space-y-4">
+            <ArchivedBanner recordLabel={entry.key} href="/admin/canon" />
+            <p className="font-sans text-xs italic text-ink/70">
+              Editing, new links and new files are blocked while this record is archived. Restore it
+              above to edit again.
+            </p>
+          </div>
+        ) : (
+          <EditCanonForm entry={entry} />
+        )}
       </div>
 
       {/* Entity Connections */}
+      <DeletionPanel
+        entityType="CANON_ENTRY"
+        id={entry.id}
+        expectedVersion={entry.version}
+        recordLabel={entry.key}
+        returnHref="/admin/canon"
+        available={entry.archivedAt !== null}
+      />
+
       <EntityConnections
         entityType="CANON_ENTRY"
         entityId={entry.id}

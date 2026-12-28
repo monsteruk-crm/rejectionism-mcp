@@ -188,6 +188,11 @@ export type MemoryWriteSource = z.infer<typeof MemoryWriteSourceSchema>;
 export const MutationSourceSchema = z.enum(["admin", "mcp", "seed", "system", "public-upload"]);
 export type MutationSource = z.infer<typeof MutationSourceSchema>;
 
+// Visibility scope for lifecycle-aware lists. `current` excludes archived
+// rows and is the default for every ordinary register and global search.
+export const ScopeSchema = z.enum(["current", "archived", "all"]).default("current");
+export type Scope = z.infer<typeof ScopeSchema>;
+
 // Pagination
 export const PaginationQuerySchema = z
   .object({
@@ -247,6 +252,7 @@ export const ListWorkItemsQuerySchema = z
     minPriority: z.coerce.number().int().min(0).max(100).optional(),
     dueBefore: OptionalIsoDateString.optional(),
     search: z.string().trim().max(200).optional(),
+    scope: ScopeSchema,
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).max(10000).default(0),
   })
@@ -291,6 +297,7 @@ export const GetCanonQuerySchema = z
   .object({
     key: z.string().trim().max(200).optional(),
     category: z.string().trim().max(200).optional(),
+    scope: ScopeSchema,
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).max(10000).default(0),
   })
@@ -422,6 +429,7 @@ export const ListAssetsQuerySchema = z
     missingVectorMaster: z.boolean().optional(),
     // Assets must carry ALL listed tag slugs; an unknown slug yields zero.
     tags: z.array(TagSlugSchema).min(1).max(10).optional(),
+    scope: ScopeSchema,
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).max(10000).default(0),
   })
@@ -470,6 +478,7 @@ export type UpdateWebsiteInput = z.infer<typeof UpdateWebsiteInputSchema>;
 
 export const ListWebsitesQuerySchema = z
   .object({
+    scope: ScopeSchema,
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).max(10000).default(0),
   })
@@ -541,6 +550,7 @@ export type GetContactInput = z.infer<typeof GetContactInputSchema>;
 export const ListContactsQuerySchema = z
   .object({
     includePrivateFields: z.coerce.boolean().default(false),
+    scope: ScopeSchema,
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).max(10000).default(0),
   })
@@ -607,6 +617,7 @@ export type UpdateContentItemInput = z.infer<typeof UpdateContentItemInputSchema
 export const ListContentItemsQuerySchema = z
   .object({
     status: ContentStatusSchema.optional(),
+    scope: ScopeSchema,
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).max(10000).default(0),
   })

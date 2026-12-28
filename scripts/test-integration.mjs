@@ -6,7 +6,7 @@ const testDatabaseUrl = process.env.TEST_MCP_PRISMA_DATABASE_URL;
 const operationalDatabaseUrl = process.env.MCP_PRISMA_DATABASE_URL;
 
 try {
-  assertDisposableTestTarget({
+  await assertDisposableTestTarget({
     testDatabaseUrl,
     operationalDatabaseUrl,
   });

@@ -2,6 +2,10 @@ import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminServiceError } from "../../_components/service-error";
+import { ArchivedBanner } from "../../_components/scope-tabs";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { DeletionPanel } from "../../_components/deletion-panel";
+import { archiveEntityAction, restoreEntityAction } from "../../lifecycle-actions";
 import { getAssetById, listActivity } from "@/lib/campaign";
 import { isExternalHttpUrl } from "@/lib/campaign/external-url";
 import { StatusBadge } from "../../_components/badge";
@@ -84,6 +88,16 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
           </h1>
         </div>
         <div className="flex items-center gap-4">
+          <LifecycleButton
+            action={asset.archivedAt === null ? archiveEntityAction : restoreEntityAction}
+            entityType="ASSET"
+            id={asset.id}
+            expectedVersion={asset.version}
+            mode={asset.archivedAt === null ? "archive" : "restore"}
+            recordLabel={asset.name}
+            returnPath="/admin/assets"
+            compact
+          />
           <Link
             href="/admin/assets/upload"
             className="border-2 border-ink bg-ink px-3 py-1.5 font-heading text-xs font-bold uppercase text-cream hover:bg-rejection-red"
@@ -98,6 +112,10 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
           </Link>
         </div>
       </div>
+
+      {asset.archivedAt !== null ? (
+        <ArchivedBanner recordLabel={asset.name} href="/admin/assets" />
+      ) : null}
 
       {/* Legacy Reference Warning Banner */}
       {asset.legacyReferenceWarning && (
@@ -411,6 +429,15 @@ export default async function EditAssetPage(props: { params: Promise<{ id: strin
       )}
 
       {/* Tags & Relationships */}
+      <DeletionPanel
+        entityType="ASSET"
+        id={asset.id}
+        expectedVersion={asset.version}
+        recordLabel={asset.name}
+        returnHref="/admin/assets"
+        available={asset.archivedAt !== null}
+      />
+
       <EntityConnections
         entityType="ASSET"
         entityId={asset.id}

@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
 import { SetAssetVectorMasterInputSchema } from "./asset-schemas";
 import type { MutationSource } from "./schemas";
 import { Prisma } from "@/app/generated/prisma/client";
@@ -82,6 +83,8 @@ function mapVectorMasterError(error: unknown): ServiceResult<never> {
       );
     case "VERSION_CONFLICT":
       return fail("VERSION_CONFLICT", "Version conflict: the asset changed since it was read.");
+    case "ARCHIVED_LOCKED":
+      return fail("LIFECYCLE_BLOCKED", "This asset is archived. Restore it before changing roles.");
     case "SUPERSEDED_REJECTED":
       return fail(
         "VALIDATION_ERROR",
@@ -113,12 +116,13 @@ export async function setAssetVectorMaster(
     const prisma = getPrisma();
 
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const revision = await tx.assetRevision.findUnique({
         where: { id: input.assetRevisionId },
         select: {
           id: true,
           assetId: true,
-          asset: { select: { id: true, status: true, version: true } },
+          asset: { select: { id: true, status: true, version: true, archivedAt: true } },
         },
       });
 
@@ -127,6 +131,10 @@ export async function setAssetVectorMaster(
       }
 
       const asset = revision.asset;
+
+      if (asset.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
+      }
 
       if (asset.status === "SUPERSEDED") {
         throw new Error("SUPERSEDED_REJECTED");

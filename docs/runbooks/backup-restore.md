@@ -9,7 +9,7 @@ A database backup alone does NOT back up binary assets stored in Vercel Blob, an
 ## Prerequisites & Security
 
 - **Target Isolation**: Never restore into an active operational database without explicit operator authorization.
-- **Credential Hygiene**: Load credentials via environment variables (`PGPASSWORD` or connection strings). Never hardcode credentials in scripts, command histories, or shared artifacts.
+- **Credential Hygiene**: Load credentials via environment variables (`PGPASSWORD` or connection strings). Never hardcode credentials in scripts, command histories, or shared artifacts. Scripts use the shared environment policy (`scripts/lib/env-policy.mjs`): inherited variables win, `.env.local` then `.env` are loaded outside production, and production loads no default files (pass variables explicitly there).
 - **Tooling**: Use `pg_dump` and `pg_restore` matching the PostgreSQL major version of the database cluster.
 
 ---
@@ -17,6 +17,8 @@ A database backup alone does NOT back up binary assets stored in Vercel Blob, an
 ## 1. Database Backup Procedure
 
 ### Step 1: Compute Target Fingerprint and Verify Identity
+
+> The fingerprint below hashes only the normalized URL shape (host/port/database/schema); it is a shape identifier, not proof of physical database identity. For test-target isolation the marker-based guard in `scripts/lib/test-target.mjs` is used instead (ADR 0009).
 
 ```bash
 # Normalize and fingerprint current database URL
@@ -54,6 +56,22 @@ Export an inventory of active Blob objects associated with visual asset represen
 # Dry-run inspection to verify active vs unreferenced storage
 tsx --conditions=react-server scripts/cleanup-upload-files.ts --dry-run
 ```
+
+This dry run is **not** a complete manifest and must not be read as one. Classify
+objects separately:
+
+| Class             | How to identify                                                                | Meaning                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Live              | `AssetRepresentation` with `storageType = BLOB` and an `ATTACHED` `UploadFile` | Must be kept and backed up                                                                                                |
+| Deletion pending  | `DeletionObject` in `PENDING` or `CLAIMED`                                     | Recorded deletion whose provider removal is not yet verified; retain the row and inspect `/admin/deletions/<operationId>` |
+| Deletion verified | `DeletionObject` in `VERIFIED`                                                 | Confirmed absent in the recorded store identity                                                                           |
+| Abandoned upload  | unreferenced `UploadFile` aged past retention                                  | Eligible for the cleanup CLI after `--confirm-target`                                                                     |
+
+A PostgreSQL restore does not restore deleted Blob objects, and restoring a dump
+that predates a committed deletion can reintroduce rows whose files are already
+gone. Reconcile before reopening writes: run the readiness probe, compare
+`DeletionOperation`/`DeletionObject` rows with the store, re-attach or re-create
+any missing file, and only then resume uploads or cleanup.
 
 ---
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { acquireLifecycleGuard } from "./lifecycle";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
@@ -577,6 +578,7 @@ export async function finalizeUploadRequestByRequestId(
 
     const outcome = await prisma.$transaction(
       async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const locked = tokenHash
           ? await lockUploadRequestByHash(tx, tokenHash)
           : await lockUploadRequestById(tx, requestId);
@@ -617,12 +619,13 @@ export async function finalizeUploadRequestByRequestId(
           const targetAsset = locked.targetAssetId
             ? await tx.asset.findUnique({
                 where: { id: locked.targetAssetId },
-                select: { id: true, status: true },
+                select: { id: true, status: true, archivedAt: true },
               })
             : null;
           if (locked.targetAssetId !== null && !targetAsset) {
             throw new Error("TARGET_NOT_FOUND");
           }
+          if (targetAsset?.archivedAt) throw new Error("ARCHIVED_TARGET");
           if (targetAsset?.status === "SUPERSEDED") {
             throw new Error("SUPERSEDED_REJECTED");
           }

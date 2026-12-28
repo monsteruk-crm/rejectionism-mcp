@@ -28,6 +28,8 @@ export interface LegacyAssetBackfillSummary {
   alreadyMigrated: number;
   withoutLegacyUrl: number;
   invalidUrls: number;
+  /** Archived assets are frozen; the backfill never writes to them. */
+  skippedArchived: number;
 }
 
 export function legacyRevisionId(assetId: string): string {
@@ -49,6 +51,7 @@ export async function backfillLegacyAssets(): Promise<ServiceResult<LegacyAssetB
       alreadyMigrated: 0,
       withoutLegacyUrl: 0,
       invalidUrls: 0,
+      skippedArchived: 0,
     };
 
     // Deterministic order for stable, reportable runs.
@@ -60,11 +63,19 @@ export async function backfillLegacyAssets(): Promise<ServiceResult<LegacyAssetB
         url: true,
         sourceFilename: true,
         createdAt: true,
+        archivedAt: true,
       },
     });
     summary.totalAssets = assets.length;
 
     for (const asset of assets) {
+      // Archived assets accept no new representations and no version change.
+      // Skipping keeps the backfill repeatable without thawing archived data.
+      if (asset.archivedAt !== null) {
+        summary.skippedArchived += 1;
+        continue;
+      }
+
       await prisma.$transaction(async (tx) => {
         // 1. Read the unchanged legacy columns and revision 1.
         let revision = await tx.assetRevision.findUnique({

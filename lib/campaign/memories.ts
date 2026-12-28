@@ -1,4 +1,5 @@
 import "server-only";
+import { acquireLifecycleGuard, mapLifecycleError } from "./lifecycle";
 import { Prisma } from "@/app/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
@@ -6,6 +7,7 @@ import { createActivityTx } from "./activity";
 import { entityHref, findEntityTitleTx, getEntityTitlesTx } from "./entity-refs";
 import {
   ArchiveMemoryInputSchema,
+  RestoreMemoryInputSchema,
   GetMemoryInputSchema,
   ListMemoriesQuerySchema,
   RecallMemoriesInputSchema,
@@ -13,6 +15,8 @@ import {
   UpdateMemoryInputSchema,
   RememberMemoryInputSchema,
   type ArchiveMemoryInput,
+  type RestoreMemoryInput,
+  type MemoryRestoreOutputDto,
   type GetMemoryInput,
   type ListMemoriesQuery,
   type MemoryDetailDto,
@@ -182,6 +186,7 @@ export async function rememberMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         if (normalizedKey !== null) {
           const owner = await tx.campaignMemory.findFirst({
             where: { key: normalizedKey },
@@ -284,7 +289,7 @@ export async function rememberMemory(
           continue;
         }
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail(
@@ -343,6 +348,7 @@ export async function updateMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const existing = await loadMemoryOrThrowNull(tx, input.id);
         if (!existing) throw new Error("NOT_FOUND");
         if (existing.version !== input.expectedVersion) {
@@ -481,7 +487,7 @@ export async function updateMemory(
         if (error.code === "P2002") continue;
         if (error.code === "P2034") continue;
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail(
@@ -526,6 +532,7 @@ export async function archiveMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const existing = await loadMemoryOrThrowNull(tx, input.id);
         if (!existing) throw new Error("NOT_FOUND");
         if (existing.status === "SUPERSEDED") throw new Error("SUPERSEDED");
@@ -576,10 +583,165 @@ export async function archiveMemory(
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === "P2034") continue;
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail("VERSION_CONFLICT", "Memory archive could not converge.");
+}
+
+// ------------------------------------------------------------
+// Restore
+// ------------------------------------------------------------
+
+/**
+ * Restores an ARCHIVED memory to ACTIVE (ADR 0007 + ADR 0008). Only the
+ * existing Memory status is used; there is no second archive column. Key,
+ * lineage, expiry, importance, confidence and access telemetry are preserved.
+ *
+ * Refused: SUPERSEDED rows, rows with a successor, expired rows, stale
+ * versions and content hashes that an ACTIVE memory already owns. A matching
+ * repeat on ACTIVE is a no-op with no write and no audit.
+ */
+export async function restoreMemory(
+  rawInput: unknown,
+  source: MutationSource = "admin",
+): Promise<ServiceResult<MemoryRestoreOutputDto>> {
+  const parsed = RestoreMemoryInputSchema.safeParse(rawInput);
+  if (!parsed.success) return handleServiceError(parsed.error);
+  const input: RestoreMemoryInput = parsed.data;
+  const requestNow = new Date();
+
+  for (let attempt = 0; attempt < MEMORY_MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const prisma = getPrisma();
+      const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
+        const existing = await loadMemoryOrThrowNull(tx, input.id);
+        if (!existing) throw new Error("NOT_FOUND");
+
+        if (existing.status === "ACTIVE") {
+          if (existing.version === input.expectedVersion) {
+            return { memory: existing, changed: false };
+          }
+          throw new Error("VERSION_CONFLICT");
+        }
+        if (existing.status === "SUPERSEDED") throw new Error("SUPERSEDED");
+        if (existing.version !== input.expectedVersion) throw new Error("VERSION_CONFLICT");
+        if (existing.expiresAt !== null && existing.expiresAt.getTime() <= requestNow.getTime()) {
+          throw new Error("EXPIRED");
+        }
+
+        const successor = await tx.campaignMemory.findFirst({
+          where: { supersedesId: existing.id },
+          select: { id: true },
+        });
+        if (successor) throw new Error("HAS_SUCCESSOR");
+
+        const duplicate = await tx.campaignMemory.findFirst({
+          where: { contentHash: existing.contentHash, status: "ACTIVE", NOT: { id: existing.id } },
+          select: { id: true },
+        });
+        if (duplicate) throw new Error(`DUPLICATE:${duplicate.id}`);
+
+        const restored = await tx.campaignMemory.updateMany({
+          where: { id: existing.id, version: existing.version, status: "ARCHIVED" },
+          data: { status: "ACTIVE", version: existing.version + 1 },
+        });
+        if (restored.count === 0) throw new Error("VERSION_CONFLICT");
+
+        const after = await loadMemoryOrThrowNull(tx, existing.id);
+        if (!after) throw new Error("NOT_FOUND_AFTER_UPDATE");
+
+        await createActivityTx(tx, {
+          entityType: "CAMPAIGN_MEMORY",
+          entityId: after.id,
+          action: "MEMORY_RESTORED",
+          summary: `Restored memory: ${after.title}`,
+          source,
+          metadata: {
+            memoryId: after.id,
+            previousVersion: existing.version,
+            newVersion: after.version,
+            keyPreserved: after.key,
+            expiresAt: after.expiresAt?.toISOString() ?? null,
+          },
+        });
+        return { memory: after, changed: true };
+      }, SUPERSESSION_TRANSACTION_OPTIONS);
+
+      const dto = mapMemoryToDto(result.memory, { requestNow });
+      return ok({
+        memory: { ...dto, supersededById: await getSupersededById(result.memory.id) },
+        changed: result.changed,
+      });
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === "NOT_FOUND")
+          return fail("NOT_FOUND", `Memory ${input.id} not found.`);
+        if (error.message === "SUPERSEDED") {
+          return fail(
+            "VALIDATION_ERROR",
+            "SUPERSEDED memories cannot be restored. Use the current successor instead.",
+          );
+        }
+        if (error.message === "HAS_SUCCESSOR") {
+          return fail(
+            "VALIDATION_ERROR",
+            "This archived memory already has a successor. Open the successor record; restoring a superseded chain entry would fork authority.",
+          );
+        }
+        if (error.message === "EXPIRED") {
+          return fail(
+            "VALIDATION_ERROR",
+            "This archived memory has expired. Restoring it would resurrect stale authority; create a new memory instead.",
+          );
+        }
+        if (error.message === "VERSION_CONFLICT")
+          return fail("VERSION_CONFLICT", "Memory version changed; reread and retry.");
+        if (error.message.startsWith("DUPLICATE:")) {
+          const [, activeId] = error.message.split(":");
+          return fail(
+            "ALREADY_EXISTS",
+            `An ACTIVE memory already owns this content (ID ${activeId}). Open /admin/memory/${activeId} instead of restoring a duplicate.`,
+          );
+        }
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === "P2034") continue;
+        // A concurrent ACTIVE insert won the partial-unique race. Resolve the
+        // owner outside the aborted transaction and return its link.
+        if (error.code === "P2002") {
+          try {
+            const prisma = getPrisma();
+            const archived = await prisma.campaignMemory.findUnique({
+              where: { id: input.id },
+              select: { contentHash: true },
+            });
+            const owner = archived
+              ? await prisma.campaignMemory.findFirst({
+                  where: { status: "ACTIVE", contentHash: archived.contentHash },
+                  select: { id: true },
+                })
+              : null;
+            if (owner) {
+              return fail(
+                "ALREADY_EXISTS",
+                `An ACTIVE memory already owns this content (ID ${owner.id}). Open /admin/memory/${owner.id}.`,
+              );
+            }
+          } catch {
+            // Fall through to the generic unique-conflict message.
+          }
+          return fail(
+            "ALREADY_EXISTS",
+            "An ACTIVE memory already owns this content. Open the ACTIVE record instead of restoring a duplicate.",
+          );
+        }
+      }
+      return mapLifecycleError(error) ?? handleServiceError(error);
+    }
+  }
+  return fail("VERSION_CONFLICT", "Memory restore could not converge.");
 }
 
 // ------------------------------------------------------------
@@ -610,6 +772,7 @@ export async function supersedeMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const predecessor = await loadMemoryOrThrowNull(tx, input.supersedesId);
         if (!predecessor) throw new Error("NOT_FOUND");
         if (predecessor.status !== "ACTIVE" && predecessor.status !== "ARCHIVED") {
@@ -842,7 +1005,7 @@ export async function supersedeMemory(
         if (error.code === "P2002") continue;
         if (error.code === "P2034") continue;
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail("VERSION_CONFLICT", "Supersede could not converge after repeated contention.");

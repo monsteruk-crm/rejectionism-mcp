@@ -83,7 +83,18 @@ identity.
   matters. The row remains in storage and global search but is excluded
   from normal recall.
 
-Nothing in CampaignOS Memory is hard-deleted, ever.
+**Restore** returns an `ARCHIVED` memory to `ACTIVE` (`campaign_restore_memory`,
+`{ id, expectedVersion }`). It is refused for a superseded row, a row with a
+successor, an expired row, a stale version, or when an `ACTIVE` memory already
+owns the same content (the error names the active record). Key, lineage and
+expiry are preserved, and a matching repeat returns `changed: false`.
+
+Automatic expiry, chat deletion and agent uninstall never remove a row. A
+permanently deleted memory is possible only through one narrow exception:
+a human Admin, in the browser, after archiving an archived tip with neither
+predecessor nor successor, reviewing the exact effects, and re-entering the
+password. **MCP has no deletion tool and no MCP credential can trigger it**
+(ADR 0008).
 
 ## Example: how the papal style memory travels
 
@@ -153,9 +164,11 @@ database partial-unique index already prevents it at runtime.
   reject values whose length, format, or appearance matches common
   credential patterns (URL parser is strict; the input tool rejects
   embedded credentials).
-- Memory records can be updated or archived by any operator with
-  CampaignOS Admin access; they cannot be hard-deleted. Audit
-  (`Activity`) records every change.
+- Memory records can be updated, archived, restored or superseded by any
+  operator with CampaignOS Admin access (and through the equivalent MCP
+  tools). Audit (`Activity`) records every change. Permanent deletion is
+  limited to the human-only Admin exception in ADR 0008 and is never
+  available to an automated client.
 
 ## Deleting what is NOT in PostgreSQL
 

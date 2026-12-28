@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./lib/environment.mjs";
 import { backfillLegacyAssets } from "../lib/campaign/asset-backfill";
 
 async function main() {
@@ -23,6 +23,7 @@ async function main() {
   console.log(`  - Already migrated (skipped):  ${summary.alreadyMigrated}`);
   console.log(`  - Without legacy URL:          ${summary.withoutLegacyUrl}`);
   console.log(`  - Invalid URLs (untouched):    ${summary.invalidUrls}`);
+  console.log(`  - Archived assets (skipped):   ${summary.skippedArchived}`);
   console.log(
     "No URLs or notes are printed by design. Repeat runs are idempotent and never update migrated representations.",
   );

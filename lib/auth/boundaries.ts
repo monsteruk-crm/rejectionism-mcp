@@ -2,7 +2,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE_NAME, verifySessionToken } from "./session";
+import { SESSION_COOKIE_NAME, sessionDigestFor, verifySessionToken } from "./session";
 import { bearerTokenMatches } from "./config";
 import { checkOrigin } from "./origin";
 
@@ -69,6 +69,31 @@ export async function requireAdminAction(): Promise<void> {
   if (!(await hasAdminSession())) {
     redirect("/login");
   }
+}
+
+/**
+ * Stricter guard for irreversible Admin Server Actions (permanent deletion).
+ *
+ * Unlike `requireAdminAction`, this rejects a missing Origin outright, so the
+ * request must present an explicit, trusted browser origin rather than relying
+ * on Next.js Server Action origin handling alone. It also returns a digest that
+ * binds the destructive review and its confirmation to this exact session.
+ * The password is never read, stored or returned here.
+ */
+export async function requireDestructiveAdminAction(): Promise<{ sessionDigest: string }> {
+  const headerStore = await headers();
+  const originHeader = headerStore.get("origin");
+  if (checkOrigin(originHeader, "browser") === "rejected") {
+    throw new Error("Destructive action rejected: an explicit trusted browser origin is required.");
+  }
+
+  const cookieStore = await cookies();
+  const sessionDigest = sessionDigestFor(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  if (sessionDigest === null) {
+    redirect("/login");
+  }
+
+  return { sessionDigest };
 }
 
 /**

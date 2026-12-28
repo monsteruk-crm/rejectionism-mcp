@@ -69,12 +69,13 @@ export async function lookupEntities(params: {
       if (type === "WORK_ITEM") {
         const where = query
           ? {
+              archivedAt: null,
               OR: [
                 { title: { contains: query, mode: "insensitive" as const } },
                 { description: { contains: query, mode: "insensitive" as const } },
               ],
             }
-          : {};
+          : { archivedAt: null };
         const [rows, count] = await Promise.all([
           prisma.workItem.findMany({
             where,
@@ -99,12 +100,13 @@ export async function lookupEntities(params: {
       } else if (type === "CANON_ENTRY") {
         const where = query
           ? {
+              archivedAt: null,
               OR: [
                 { key: { contains: query, mode: "insensitive" as const } },
                 { value: { contains: query, mode: "insensitive" as const } },
               ],
             }
-          : {};
+          : { archivedAt: null };
         const [rows, count] = await Promise.all([
           prisma.canonEntry.findMany({
             where,
@@ -129,12 +131,13 @@ export async function lookupEntities(params: {
       } else if (type === "DECISION") {
         const where = query
           ? {
+              supersededBy: { is: null },
               OR: [
                 { subject: { contains: query, mode: "insensitive" as const } },
                 { decision: { contains: query, mode: "insensitive" as const } },
               ],
             }
-          : {};
+          : { supersededBy: { is: null } };
         const [rows, count] = await Promise.all([
           prisma.decision.findMany({
             where,
@@ -157,12 +160,13 @@ export async function lookupEntities(params: {
       } else if (type === "ASSET") {
         const where = query
           ? {
+              archivedAt: null,
               OR: [
                 { name: { contains: query, mode: "insensitive" as const } },
                 { kind: { contains: query, mode: "insensitive" as const } },
               ],
             }
-          : {};
+          : { archivedAt: null };
         const [rows, count] = await Promise.all([
           prisma.asset.findMany({
             where,
@@ -187,12 +191,13 @@ export async function lookupEntities(params: {
       } else if (type === "WEBSITE") {
         const where = query
           ? {
+              archivedAt: null,
               OR: [
                 { domain: { contains: query, mode: "insensitive" as const } },
                 { name: { contains: query, mode: "insensitive" as const } },
               ],
             }
-          : {};
+          : { archivedAt: null };
         const [rows, count] = await Promise.all([
           prisma.website.findMany({
             where,
@@ -217,12 +222,13 @@ export async function lookupEntities(params: {
       } else if (type === "CONTENT_ITEM") {
         const where = query
           ? {
+              archivedAt: null,
               OR: [
                 { title: { contains: query, mode: "insensitive" as const } },
                 { channel: { contains: query, mode: "insensitive" as const } },
               ],
             }
-          : {};
+          : { archivedAt: null };
         const [rows, count] = await Promise.all([
           prisma.contentItem.findMany({
             where,
@@ -247,12 +253,13 @@ export async function lookupEntities(params: {
       } else if (type === "CONTACT") {
         const where = query
           ? {
+              archivedAt: null,
               OR: [
                 { name: { contains: query, mode: "insensitive" as const } },
                 { organization: { contains: query, mode: "insensitive" as const } },
               ],
             }
-          : {};
+          : { archivedAt: null };
         const [rows, count] = await Promise.all([
           prisma.contact.findMany({
             where,

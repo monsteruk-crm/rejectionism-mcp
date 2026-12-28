@@ -7,7 +7,7 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 
 ---
 
-## Complete Tool Inventory (56 Tools)
+## Complete Tool Inventory (59 Tools)
 
 ### Diagnostics (2 Tools)
 
@@ -104,6 +104,26 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 55. **`campaign_recall`**: Deterministic rank-based recall with transparent scores and reasons (`{ query, categories?, tags?, entityContext?, limit?, includePinned?, includeExpired?, trackAccess? }`). Non-read-only due to default access tracking `(false, false, false, true)`.
 56. **`campaign_get_context`**: Read-only compact context bootstrap with authority order and deterministic review warnings (`{ task, entityContext?, maxMemories? }`). Strictly read-only, no telemetry `(true, false, true, true)`.
 
+### Archive and Restore (3 Tools, ADR 0008)
+
+57. **`campaign_archive_entity`**: Archive one record of a closed six-type set (`{ entityType, id, expectedVersion }`, where `entityType` is one of `WORK_ITEM`, `CANON_ENTRY`, `ASSET`, `WEBSITE`, `CONTENT_ITEM`, `CONTACT`). Reversible. Write `(false, true, true, true)`.
+58. **`campaign_restore_entity`**: Restore one archived record of the same six-type set (`{ entityType, id, expectedVersion }`). Write `(false, false, true, true)`.
+59. **`campaign_restore_memory`**: Return an `ARCHIVED` memory to `ACTIVE` (`{ id, expectedVersion }`). Refused for a superseded row, a row with a successor, an expired row or a conflicting `ACTIVE` content hash. Write `(false, false, true, true)`.
+
+All three return `{ entityType, id, archivedAt, version, changed }` (Memory returns `{ memory, changed, conflictingActiveMemoryId? }`), write exactly one `Activity` row per real transition, and return `changed: false` for an idempotent repeat at the same version. A stale version is `VERSION_CONFLICT`; an archived record that receives an ordinary edit gets `LIFECYCLE_BLOCKED`.
+
+Tag attachment and new relationships to archived records return `LIFECYCLE_BLOCKED`, including links created while remembering or superseding Memory. Failed links roll back the Memory mutation. Creating a work item or asset with a permanently retired ID returns `ALREADY_EXISTS`.
+
+**Permanent deletion is not available through MCP.** No tool previews, confirms, retries or performs it, and no MCP credential substitutes for the human Admin confirmation described in [ADR 0008](../adr/0008-human-only-permanent-deletion.md). Archived Canon is never authoritative in agent context, and the default Canon key lookup omits archived entries.
+
+---
+
+## Lifecycle scope on reads
+
+`campaign_list_work_items`, `campaign_get_canon` (collection and key modes), `campaign_list_assets`, `campaign_list_websites`, `campaign_list_contacts`, `campaign_list_content_items` and `campaign_search` accept `scope: "current" | "archived" | "all"` (default `current`). The scope is applied with the other filters before counting, ordering and pagination. Archived records remain readable by direct ID (`campaign_get_work_item`, `campaign_get_asset`, `campaign_get_website`, `campaign_get_contact`, `campaign_get_content_item`, `campaign_get_canon` with an explicit historical scope) and are labelled non-authoritative. A `campaign_get_canon` key lookup in the default scope returns `NOT_FOUND` with guidance to pass `scope: "archived"` or restore the entry from `/admin/canon/<id>`.
+
+Search result rows now include `archivedAt` (nullable ISO string), `version` (nullable integer) and `lifecycleLabel` (`current`, `archived`, `expired`, `superseded` or `null`) so an agent can distinguish historical matches without a second read.
+
 ---
 
 ## Memory lists and context limits
@@ -199,7 +219,7 @@ Activity row is created.
 - `echo`: Echoes message back (`{ message: string }`). Read-only, closed-world.
 - `check_database`: Runs `SELECT 1 AS result` through Prisma. Read-only, open-world.
 
-Successful tools return at least one text content item plus `structuredContent` matching the registered output schema. The release smoke client validates discovery of all 56 tool names with input/output schemas and boolean annotations, then runs read families (`echo`, `check_database`, status, work items, canon, assets, websites, content, contacts, upload links, tags, decisions, search, activity). Detail reads reuse IDs from successful lists; an empty or unavailable list is an explicit SKIP, while a failed list stays a failure. Logs contain only tool names, the normalized endpoint path, outcome, and fixed failure categories - never payload text, tokens, or raw transport errors.
+Successful tools return at least one text content item plus `structuredContent` matching the registered output schema. The release smoke client validates discovery of all 59 tool names with input/output schemas and boolean annotations, then runs read families (`echo`, `check_database`, status, work items, canon, assets, websites, content, contacts, upload links, tags, decisions, search, activity). Detail reads reuse IDs from successful lists; an empty or unavailable list is an explicit SKIP, while a failed list stays a failure. Logs contain only tool names, the normalized endpoint path, outcome, and fixed failure categories - never payload text, tokens, or raw transport errors.
 
 Smoke writes are opt-in with both `--test-writes` and `--disposable-database`. They create a uniquely identified work item and must never target persistent operational data.
 

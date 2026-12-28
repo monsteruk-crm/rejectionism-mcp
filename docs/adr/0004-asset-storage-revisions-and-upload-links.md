@@ -48,6 +48,10 @@ Uploaded files use Vercel Blob. Because artwork files contain unreleased campaig
 - Positive: Unreleased artwork remains private and access-controlled; contributor submissions are isolated and bounded; finalization is race-free and idempotent; storage costs from abandoned uploads are manageable via explicit cleanup.
 - Negative: Private file delivery requires authenticated server proxying; local verification depends on mock providers rather than live cloud bucket access; contributors must regenerate if target assets change concurrently.
 
+## Amendment (2026-12-27): Archive, Detachment and Private-Object Cleanup
+
+ADR 0008 adds `Asset.archivedAt`. An archived asset rejects new revisions, representation changes, vector-master changes, tag attachment and new links; archive itself is blocked while any contributor link or internal upload session targeting the asset (or its revisions) is `OPEN` and unexpired. Permanent deletion of a whole asset removes every revision and representation by design and records one `DeletionObject` per owned private object. Terminal upload requests that targeted the deleted asset keep their row, status, receipt, token history and replacement chain, and gain `detachedTargetAssetId`/`detachedTargetRevisionId`/`detachedTargetAssetVersion`/`detachedAt` while the live target triple is cleared in one step (satisfying `UploadRequest_target_consistency_chk`). A detached request is never a reusable capability. Private-object removal happens only after the database commit, through the leased, retryable path documented in ADR 0008.
+
 ## Implementation References
 
 - `prisma/schema.prisma` (`AssetRevision`, `AssetRepresentation`, `UploadRequest`, `UploadFile`)

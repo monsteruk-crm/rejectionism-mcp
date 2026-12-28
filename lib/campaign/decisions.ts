@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { RecordDecisionInputSchema, ListDecisionsQuerySchema, MutationSource } from "./schemas";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
 import { mapCanonToDto, CanonEntryDto } from "./canon";
 import { Prisma } from "@/app/generated/prisma/client";
 
@@ -57,6 +58,7 @@ export async function recordDecision(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       // If supersedesId is given, verify target exists and has not already been superseded
       if (input.supersedesId) {
         const target = await tx.decision.findUnique({
@@ -85,10 +87,13 @@ export async function recordDecision(
         if (canonMode.mode === "create") {
           const existingKey = await tx.canonEntry.findUnique({
             where: { key: canonMode.key },
+            select: { id: true, archivedAt: true },
           });
 
           if (existingKey) {
-            throw new Error("CANON_ALREADY_EXISTS");
+            throw new Error(
+              `CANON_ALREADY_EXISTS:${existingKey.id}:${existingKey.archivedAt ? "archived" : "current"}`,
+            );
           }
 
           const createdCanon = await tx.canonEntry.create({
@@ -122,6 +127,10 @@ export async function recordDecision(
 
           if (!existingCanon) {
             throw new Error("CANON_NOT_FOUND");
+          }
+
+          if (existingCanon.archivedAt !== null) {
+            throw new Error("CANON_ARCHIVED");
           }
 
           if (existingCanon.version !== canonMode.expectedVersion) {
@@ -214,10 +223,23 @@ export async function recordDecision(
         `Decision "${input.supersedesId}" has already been superseded by another decision.`,
       );
     }
-    if (msg === "CANON_ALREADY_EXISTS") {
+    if (msg.startsWith("CANON_ALREADY_EXISTS")) {
+      const [, existingId, lifecycle] = msg.split(":");
+      if (lifecycle === "archived") {
+        return fail(
+          "ALREADY_EXISTS",
+          `An archived canon entry with key "${input.updateCanon?.key}" already exists (ID ${existingId}). Open /admin/canon/${existingId} and restore it instead of creating a duplicate.`,
+        );
+      }
       return fail(
         "ALREADY_EXISTS",
-        `Canon entry with key "${input.updateCanon?.key}" already exists.`,
+        `Canon entry with key "${input.updateCanon?.key}" already exists${existingId ? ` (ID ${existingId})` : ""}.`,
+      );
+    }
+    if (msg === "CANON_ARCHIVED") {
+      return fail(
+        "LIFECYCLE_BLOCKED",
+        `Canon entry "${input.updateCanon?.key}" is archived. Restore it before a decision updates it.`,
       );
     }
     if (msg === "CANON_NOT_FOUND") {

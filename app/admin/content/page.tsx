@@ -5,28 +5,41 @@ import { listContentItems } from "@/lib/campaign";
 import { StatusBadge } from "../_components/badge";
 import { CreateContentForm } from "../_components/forms/content-form";
 import { Pagination } from "../_components/pagination";
+import { ScopeTabs } from "../_components/scope-tabs";
+import { SelectionScope, RowSelect, SelectionBar } from "../_components/selection";
+import { LifecycleButton } from "../_components/lifecycle-button";
+import { archiveEntityAction, restoreEntityAction } from "../lifecycle-actions";
+import { parseUiScope, selectionScopeKey } from "@/lib/admin/scope";
 
 export const dynamic = "force-dynamic";
 
 export default async function ContentListPage(props: {
-  searchParams: Promise<{ status?: string; offset?: string }>;
+  searchParams: Promise<{ status?: string; offset?: string; scope?: string }>;
 }) {
   await requireAdminPage();
   const searchParams = await props.searchParams;
   const statusFilter = searchParams.status;
   const offset = searchParams.offset ? Math.max(0, parseInt(searchParams.offset, 10) || 0) : 0;
+  const scope = parseUiScope(searchParams.scope);
 
-  const result = await listContentItems({
-    status: statusFilter,
-    limit: 25,
-    offset,
-  });
+  const [result, currentTab, archivedTab, allTab] = await Promise.all([
+    listContentItems({ status: statusFilter, scope, limit: 25, offset }),
+    listContentItems({ status: statusFilter, scope: "current", limit: 1, offset: 0 }),
+    listContentItems({ status: statusFilter, scope: "archived", limit: 1, offset: 0 }),
+    listContentItems({ status: statusFilter, scope: "all", limit: 1, offset: 0 }),
+  ]);
+  const counts = {
+    current: currentTab.ok ? currentTab.data.total : 0,
+    archived: archivedTab.ok ? archivedTab.data.total : 0,
+    all: allTab.ok ? allTab.data.total : 0,
+  };
 
   const items = result.ok ? result.data.items : [];
   const total = result.ok ? result.data.total : 0;
 
   return (
     <div className="space-y-8">
+      <SelectionScope scopeKey={selectionScopeKey("content", { status: statusFilter, scope })} />
       <div className="flex flex-col gap-2 border-b-2 border-ink pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-heading text-xs font-bold uppercase tracking-wider text-rejection-red">
@@ -69,6 +82,13 @@ export default async function ContentListPage(props: {
         ))}
       </div>
 
+      <ScopeTabs
+        basePath="/admin/content"
+        scope={scope}
+        counts={counts}
+        filters={{ status: statusFilter }}
+      />
+
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Content Table */}
         <div className="border-2 border-ink bg-paper p-6 shadow-[4px_4px_0px_0px_rgba(13,13,13,1)] lg:col-span-2">
@@ -81,6 +101,9 @@ export default async function ContentListPage(props: {
               <table className="w-full text-left font-sans text-xs">
                 <thead className="border-b-2 border-ink font-heading uppercase text-ink">
                   <tr>
+                    <th className="w-8 py-2 pr-1">
+                      <span className="sr-only">Select</span>
+                    </th>
                     <th className="py-2 pr-4">Title</th>
                     <th className="py-2 pr-2">Format / Channel</th>
                     <th className="py-2 pr-2">Status</th>
@@ -90,6 +113,17 @@ export default async function ContentListPage(props: {
                 <tbody className="divide-y divide-ink/15">
                   {items.map((content) => (
                     <tr key={content.id} className="hover:bg-cream">
+                      <td className="py-3 pr-1">
+                        <RowSelect
+                          target={{
+                            entityType: "CONTENT_ITEM",
+                            id: content.id,
+                            version: content.version,
+                            label: content.title,
+                            archived: content.archivedAt !== null,
+                          }}
+                        />
+                      </td>
                       <td className="py-3 pr-4">
                         <Link
                           href={`/admin/content/${content.id}`}
@@ -122,12 +156,29 @@ export default async function ContentListPage(props: {
                         <StatusBadge status={content.status} />
                       </td>
                       <td className="py-3 text-right whitespace-nowrap">
-                        <Link
-                          href={`/admin/content/${content.id}`}
-                          className="border border-ink bg-cream px-2 py-1 font-heading text-[11px] font-bold uppercase hover:bg-ink hover:text-cream"
-                        >
-                          Edit
-                        </Link>
+                        {content.archivedAt === null ? (
+                          <Link
+                            href={`/admin/content/${content.id}`}
+                            className="border border-ink bg-cream px-2 py-1 font-heading text-[11px] font-bold uppercase hover:bg-ink hover:text-cream"
+                          >
+                            Edit
+                          </Link>
+                        ) : null}
+                        <span className="ml-2 inline-block align-middle">
+                          <LifecycleButton
+                            action={
+                              content.archivedAt === null
+                                ? archiveEntityAction
+                                : restoreEntityAction
+                            }
+                            entityType="CONTENT_ITEM"
+                            id={content.id}
+                            expectedVersion={content.version}
+                            mode={content.archivedAt === null ? "archive" : "restore"}
+                            recordLabel={content.title}
+                            compact
+                          />
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -152,6 +203,8 @@ export default async function ContentListPage(props: {
         {/* Create Content Item Form */}
         <CreateContentForm />
       </div>
+
+      <SelectionBar scope={scope} />
     </div>
   );
 }

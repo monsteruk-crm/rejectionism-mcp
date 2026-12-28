@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
 import { getTrustedOrigin } from "../auth/origin";
 import { mapRevisionToDto, RevisionDto } from "./asset-dtos";
 import { CreateAssetRevisionInputSchema } from "./asset-schemas";
@@ -118,13 +119,18 @@ export async function createAssetRevision(
     const trustedOrigin = getTrustedOrigin();
 
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const asset = await tx.asset.findUnique({
         where: { id: input.assetId },
-        select: { id: true, status: true, version: true },
+        select: { id: true, status: true, version: true, archivedAt: true },
       });
 
       if (!asset) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (asset.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
       }
 
       if (asset.status === "SUPERSEDED") {
@@ -176,6 +182,12 @@ export function mapRevisionServiceError(
     return fail(
       "VERSION_CONFLICT",
       `Version conflict on asset ${assetId ?? ""}. Expected version ${expectedVersion ?? "?"}.`,
+    );
+  }
+  if (message === "ARCHIVED_LOCKED") {
+    return fail(
+      "LIFECYCLE_BLOCKED",
+      "This asset is archived. Restore it before editing its files.",
     );
   }
   if (message === "SUPERSEDED_REJECTED") {

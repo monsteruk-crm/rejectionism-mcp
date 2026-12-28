@@ -1,6 +1,10 @@
 import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { AdminServiceError } from "../../_components/service-error";
+import { ArchivedBanner } from "../../_components/scope-tabs";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { DeletionPanel } from "../../_components/deletion-panel";
+import { archiveEntityAction, restoreEntityAction } from "../../lifecycle-actions";
 import { notFound } from "next/navigation";
 import { getContentItemById, getRelationships } from "@/lib/campaign";
 import { getPrisma } from "@/lib/prisma";
@@ -77,13 +81,44 @@ export default async function EditContentItemPage(props: { params: Promise<{ id:
               {content.channel}
             </span>
           </div>
-          <span className="font-mono text-xs text-ink/70">Version {content.version}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs text-ink/70">Version {content.version}</span>
+            <LifecycleButton
+              action={content.archivedAt === null ? archiveEntityAction : restoreEntityAction}
+              entityType="CONTENT_ITEM"
+              id={content.id}
+              expectedVersion={content.version}
+              mode={content.archivedAt === null ? "archive" : "restore"}
+              recordLabel={content.title}
+              returnPath="/admin/content"
+              compact
+            />
+          </div>
         </div>
 
-        <EditContentForm content={content} />
+        {content.archivedAt !== null ? (
+          <div className="space-y-4">
+            <ArchivedBanner recordLabel={content.title} href="/admin/content" />
+            <p className="font-sans text-xs italic text-ink/70">
+              Editing, new links and new files are blocked while this record is archived. Restore it
+              above to edit again.
+            </p>
+          </div>
+        ) : (
+          <EditContentForm content={content} />
+        )}
       </div>
 
       {/* Entity Connections */}
+      <DeletionPanel
+        entityType="CONTENT_ITEM"
+        id={content.id}
+        expectedVersion={content.version}
+        recordLabel={content.title}
+        returnHref="/admin/content"
+        available={content.archivedAt !== null}
+      />
+
       <EntityConnections
         entityType="CONTENT_ITEM"
         entityId={content.id}

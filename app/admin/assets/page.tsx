@@ -5,6 +5,9 @@ import { listAssets, AssetStatus, AssetStorageType } from "@/lib/campaign";
 import { AssetCard } from "./_components/asset-card";
 import { CreateAssetPanel } from "./_components/create-asset-modals";
 import { Pagination } from "../_components/pagination";
+import { ScopeTabs } from "../_components/scope-tabs";
+import { SelectionScope, SelectionBar } from "../_components/selection";
+import { parseUiScope, selectionScopeKey } from "@/lib/admin/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +19,7 @@ export default async function AssetsListPage(props: {
     storageType?: string;
     tags?: string;
     offset?: string;
+    scope?: string;
   }>;
 }) {
   await requireAdminPage();
@@ -31,22 +35,42 @@ export default async function AssetsListPage(props: {
         .filter(Boolean)
     : undefined;
   const offset = searchParams.offset ? Math.max(0, parseInt(searchParams.offset, 10) || 0) : 0;
+  const scope = parseUiScope(searchParams.scope);
 
-  const result = await listAssets({
+  const baseQuery = {
     status: statusFilter,
     kind: kindFilter,
     search: searchFilter,
     storageType: storageTypeFilter,
     tags: tagsFilter,
-    limit: 25,
-    offset,
-  });
+  };
+  const [result, currentTab, archivedTab, allTab] = await Promise.all([
+    listAssets({ ...baseQuery, scope, limit: 25, offset }),
+    listAssets({ ...baseQuery, scope: "current", limit: 1, offset: 0 }),
+    listAssets({ ...baseQuery, scope: "archived", limit: 1, offset: 0 }),
+    listAssets({ ...baseQuery, scope: "all", limit: 1, offset: 0 }),
+  ]);
+  const counts = {
+    current: currentTab.ok ? currentTab.data.total : 0,
+    archived: archivedTab.ok ? archivedTab.data.total : 0,
+    all: allTab.ok ? allTab.data.total : 0,
+  };
 
   const assets = result.ok ? result.data.items : [];
   const total = result.ok ? result.data.total : 0;
 
   return (
     <div className="space-y-8">
+      <SelectionScope
+        scopeKey={selectionScopeKey("assets", {
+          status: statusFilter,
+          kind: kindFilter,
+          search: searchFilter,
+          storageType: storageTypeFilter,
+          tags: tagsFilter?.join(","),
+          scope,
+        })}
+      />
       {/* Page Header */}
       <div className="flex flex-col gap-3 border-b-2 border-ink pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -85,6 +109,8 @@ export default async function AssetsListPage(props: {
       <div className="space-y-3 border-2 border-ink bg-paper p-4 font-heading text-xs uppercase">
         {/* Text Search Form */}
         <form method="GET" className="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="scope" value={scope} />
+          {tagsFilter && <input type="hidden" name="tags" value={tagsFilter.join(",")} />}
           {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
           {storageTypeFilter && (
             <input type="hidden" name="storageType" value={storageTypeFilter} />
@@ -110,7 +136,7 @@ export default async function AssetsListPage(props: {
           </button>
           {(searchFilter || statusFilter || storageTypeFilter || kindFilter || tagsFilter) && (
             <Link
-              href="/admin/assets"
+              href={`/admin/assets?scope=${scope}`}
               className="border border-ink/30 bg-cream px-3 py-1.5 font-bold text-ink hover:border-ink"
             >
               Reset
@@ -131,7 +157,8 @@ export default async function AssetsListPage(props: {
               { label: "Approved", value: "APPROVED" },
               { label: "Superseded", value: "SUPERSEDED" },
             ].map((f) => {
-              const params = new URLSearchParams();
+              const params = new URLSearchParams({ scope });
+              if (tagsFilter) params.set("tags", tagsFilter.join(","));
               if (searchFilter) params.set("search", searchFilter);
               if (storageTypeFilter) params.set("storageType", storageTypeFilter);
               if (kindFilter) params.set("kind", kindFilter);
@@ -164,7 +191,8 @@ export default async function AssetsListPage(props: {
               { label: "Blob Files", value: "BLOB" },
               { label: "External URL", value: "EXTERNAL_URL" },
             ].map((f) => {
-              const params = new URLSearchParams();
+              const params = new URLSearchParams({ scope });
+              if (tagsFilter) params.set("tags", tagsFilter.join(","));
               if (searchFilter) params.set("search", searchFilter);
               if (statusFilter) params.set("status", statusFilter);
               if (kindFilter) params.set("kind", kindFilter);
@@ -190,6 +218,19 @@ export default async function AssetsListPage(props: {
           </div>
         </div>
       </div>
+
+      <ScopeTabs
+        basePath="/admin/assets"
+        scope={scope}
+        counts={counts}
+        filters={{
+          status: statusFilter,
+          kind: kindFilter,
+          search: searchFilter,
+          storageType: storageTypeFilter,
+          tags: tagsFilter?.join(","),
+        }}
+      />
 
       {/* Asset Grid */}
       <div>
@@ -229,6 +270,7 @@ export default async function AssetsListPage(props: {
 
       {/* Create Asset Panel */}
       <CreateAssetPanel />
+      <SelectionBar scope={scope} />
     </div>
   );
 }

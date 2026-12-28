@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard, assertRefEditableTx, mapLifecycleError } from "./lifecycle";
 import {
   entityHref,
   findEntityTitleTx,
@@ -96,6 +97,7 @@ export async function linkEntities(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const fromTitle = await findEntityTitleTx(tx, input.from.entityType, input.from.entityId);
         if (fromTitle === null) {
           throw new Error("NOT_FOUND_FROM");
@@ -104,6 +106,8 @@ export async function linkEntities(
         if (toTitle === null) {
           throw new Error("NOT_FOUND_TO");
         }
+        await assertRefEditableTx(tx, input.from.entityType, input.from.entityId);
+        await assertRefEditableTx(tx, input.to.entityType, input.to.entityId);
 
         const existing = await tx.entityRelation.findUnique({
           where: {
@@ -186,7 +190,7 @@ export async function linkEntities(
           "A relation already exists between these entities with different notes; relation notes are immutable.",
         );
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
 
@@ -209,6 +213,7 @@ export async function unlinkEntities(
   try {
     const prisma = getPrisma();
     const changed = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const relation = await tx.entityRelation.findUnique({
         where: { id: input.relationId },
       });
@@ -239,7 +244,7 @@ export async function unlinkEntities(
 
     return ok({ relationId: input.relationId, changed });
   } catch (error) {
-    return handleServiceError(error);
+    return mapLifecycleError(error) ?? handleServiceError(error);
   }
 }
 
@@ -306,6 +311,6 @@ export async function getRelationships(
 
     return ok({ items, total, limit, offset });
   } catch (error) {
-    return handleServiceError(error);
+    return mapLifecycleError(error) ?? handleServiceError(error);
   }
 }

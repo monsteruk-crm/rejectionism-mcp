@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@/app/generated/prisma/client";
 import { createActivityTx } from "./activity";
 import { findEntityTitleTx } from "./entity-refs";
+import { assertRefEditableTx } from "./lifecycle";
 import { normalizeTagSlug, type CampaignEntityType, type EntityRef } from "./tag-schemas";
 import type { MutationSource } from "./schemas";
 
@@ -59,6 +60,7 @@ export async function tagEntityTx(options: AttachOneTagOptions): Promise<{
       `${entity.entityType} entity ${entity.entityId} not found.`,
     );
   }
+  await assertRefEditableTx(tx, entity.entityType, entity.entityId);
   let tag = await tx.tag.findUnique({ where: { slug } });
   let tagCreated = false;
   if (!tag) {
@@ -208,6 +210,8 @@ export async function linkEntitiesTx(options: {
       `${input.to.entityType} entity ${input.to.entityId} not found.`,
     );
   }
+  await assertRefEditableTx(tx, input.from.entityType, input.from.entityId);
+  await assertRefEditableTx(tx, input.to.entityType, input.to.entityId);
   const existing = await tx.entityRelation.findUnique({
     where: {
       fromEntityType_fromEntityId_toEntityType_toEntityId_relationType: {

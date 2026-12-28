@@ -34,6 +34,11 @@ const REQUIRED_TABLES = [
   "EntityTag",
   "EntityRelation",
   "CampaignMemory",
+  "LifecycleGuard",
+  "DeletionOperation",
+  "DeletionObject",
+  "DeletionMarker",
+  "PasswordAttemptCounter",
 ];
 
 const BASELINE_MIGRATIONS = [
@@ -45,6 +50,7 @@ const BASELINE_MIGRATIONS = [
   "20260910100000_campaign_memory_entity_type",
   "20260910100100_campaign_memory",
   "20261227090000_asset_representation_vector_master",
+  "20261227130000_lifecycle_archive_and_deletion",
 ];
 
 export function computeUrlFingerprint(rawUrl: string | undefined): string | null {

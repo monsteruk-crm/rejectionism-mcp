@@ -1,4 +1,5 @@
 import "server-only";
+import { acquireLifecycleGuard } from "./lifecycle";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
@@ -60,6 +61,7 @@ export async function createAdminUploadSession(
 
     const created = await prisma.$transaction(
       async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const target = await resolveUploadTargetTx(tx, {
           targetAssetId: input.targetAssetId,
           targetRevisionId: input.targetRevisionId,

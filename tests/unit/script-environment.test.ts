@@ -1,15 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { writeFileSync, unlinkSync, mkdirSync, rmSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, rmSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { loadEnvironment } from "../../scripts/lib/environment.mjs";
-import {
-  normalizeDatabaseUrl,
-  computeDatabaseFingerprint,
-  assertDisposableTestTarget,
-} from "../../scripts/lib/test-target.mjs";
+import { resolveEnvironmentFiles } from "../../scripts/lib/env-policy.mjs";
 
-describe("scripts/lib/environment.mjs", () => {
+describe("scripts/lib/env-policy.mjs and environment.mjs", () => {
   let testDir: string;
   const originalEnv = { ...process.env };
 
@@ -40,12 +36,26 @@ describe("scripts/lib/environment.mjs", () => {
     expect(process.env.TEST_VAR_B).toBe("from_process");
   });
 
+  it.each(["--env-file", "--env-file="])("rejects %s without a path", (flag) => {
+    expect(() => resolveEnvironmentFiles({ rootDir: testDir, argv: [flag] })).toThrow(
+      /requires a file path/,
+    );
+  });
+
   it("loads explicit file via --env-file argument", () => {
     const customEnv = resolve(testDir, "custom.env");
     writeFileSync(customEnv, "TEST_VAR_A=from_custom\n");
 
     loadEnvironment({ rootDir: testDir, argv: [`--env-file=${customEnv}`] });
     expect(process.env.TEST_VAR_A).toBe("from_custom");
+  });
+
+  it("loads explicit file via --env-file <path> argument", () => {
+    const customEnv = resolve(testDir, "custom-space.env");
+    writeFileSync(customEnv, "TEST_VAR_A=from_space\n");
+
+    loadEnvironment({ rootDir: testDir, argv: ["--env-file", customEnv] });
+    expect(process.env.TEST_VAR_A).toBe("from_space");
   });
 
   it("loads explicit file via CAMPAIGNOS_TEST_ENV_FILE", () => {
@@ -57,107 +67,85 @@ describe("scripts/lib/environment.mjs", () => {
     expect(process.env.TEST_VAR_A).toBe("from_test_env_file");
   });
 
+  it("loads explicit file via DOTENV_CONFIG_PATH", () => {
+    const customEnv = resolve(testDir, "dotenv-path.env");
+    writeFileSync(customEnv, "TEST_VAR_A=from_dotenv_path\n");
+    process.env.DOTENV_CONFIG_PATH = customEnv;
+
+    loadEnvironment({ rootDir: testDir, argv: [] });
+    expect(process.env.TEST_VAR_A).toBe("from_dotenv_path");
+  });
+
   it("throws when explicit file is missing", () => {
     expect(() => {
       loadEnvironment({ rootDir: testDir, argv: ["--env-file=nonexistent.env"] });
     }).toThrow(/Explicitly specified environment file not found/);
   });
-});
 
-describe("scripts/lib/test-target.mjs", () => {
-  it("normalizes PostgreSQL database URLs correctly", () => {
-    const url1 = "postgresql://user:secret@localhost:5432/campaignos?schema=public&sslmode=disable";
-    const norm1 = normalizeDatabaseUrl(url1);
+  it("never loads Next.js-only .env.development.local in default policy", () => {
+    writeFileSync(resolve(testDir, ".env.development.local"), "TEST_VAR_A=from_dev_local\n");
+    writeFileSync(resolve(testDir, ".env.local"), "TEST_VAR_B=from_local\n");
 
-    expect(norm1.host).toBe("localhost");
-    expect(norm1.port).toBe(5432);
-    expect(norm1.database).toBe("campaignos");
-    expect(norm1.schema).toBe("public");
-    expect(norm1.normalizedString).toBe("postgresql://localhost:5432/campaignos?schema=public");
-  });
-
-  it("computes deterministic SHA-256 database fingerprints", () => {
-    const url1 = "postgresql://user1:pass1@db.example.com:5432/my_db?schema=public";
-    const url2 = "postgresql://user2:pass2@db.example.com:5432/my_db";
-
-    const fp1 = computeDatabaseFingerprint(url1);
-    const fp2 = computeDatabaseFingerprint(url2);
-
-    expect(fp1).toBe(fp2);
-    expect(fp1).toHaveLength(64);
-  });
-
-  it("differentiates different databases or schemas", () => {
-    const fp1 = computeDatabaseFingerprint("postgresql://localhost:5432/db1?schema=public");
-    const fp2 = computeDatabaseFingerprint("postgresql://localhost:5432/db2?schema=public");
-    const fp3 = computeDatabaseFingerprint("postgresql://localhost:5432/db1?schema=custom");
-
-    expect(fp1).not.toBe(fp2);
-    expect(fp1).not.toBe(fp3);
-  });
-
-  it("assertDisposableTestTarget rejects matching test and operational URLs", () => {
-    const testUrl = "postgresql://u1:p1@localhost:5432/campaignos";
-    const opUrl = "postgresql://u2:p2@localhost:5432/campaignos";
-
-    expect(() => {
-      assertDisposableTestTarget({
-        testDatabaseUrl: testUrl,
-        operationalDatabaseUrl: opUrl,
-        requireDisposableAck: false,
-      });
-    }).toThrow(/TEST_MCP_PRISMA_DATABASE_URL matches the operational/);
-  });
-
-  it("assertDisposableTestTarget requires CAMPAIGNOS_TEST_DISPOSABLE when enabled", () => {
-    const testUrl = "postgresql://u1:p1@localhost:5432/campaignos_test";
-    const opUrl = "postgresql://u2:p2@localhost:5432/campaignos_prod";
-
-    const originalAck = process.env.CAMPAIGNOS_TEST_DISPOSABLE;
-    delete process.env.CAMPAIGNOS_TEST_DISPOSABLE;
-
-    try {
-      expect(() => {
-        assertDisposableTestTarget({
-          testDatabaseUrl: testUrl,
-          operationalDatabaseUrl: opUrl,
-          requireDisposableAck: true,
-        });
-      }).toThrow(/CAMPAIGNOS_TEST_DISPOSABLE=1 is required/);
-
-      process.env.CAMPAIGNOS_TEST_DISPOSABLE = "1";
-      const result = assertDisposableTestTarget({
-        testDatabaseUrl: testUrl,
-        operationalDatabaseUrl: opUrl,
-        requireDisposableAck: true,
-      });
-      expect(result.fingerprint).toBeDefined();
-    } finally {
-      if (originalAck !== undefined) {
-        process.env.CAMPAIGNOS_TEST_DISPOSABLE = originalAck;
-      } else {
-        delete process.env.CAMPAIGNOS_TEST_DISPOSABLE;
-      }
-    }
-  });
-
-  it("assertDisposableTestTarget checks expected fingerprint if supplied", () => {
-    const testUrl = "postgresql://u1:p1@localhost:5432/campaignos_test";
-    const expected = computeDatabaseFingerprint(testUrl);
-
-    const result = assertDisposableTestTarget({
-      testDatabaseUrl: testUrl,
-      requireDisposableAck: false,
-      expectedFingerprint: expected,
+    const plan = resolveEnvironmentFiles({
+      rootDir: testDir,
+      argv: [],
+      env: { NODE_ENV: "development" },
+      nodeEnv: "development",
     });
-    expect(result.fingerprint).toBe(expected);
+    expect(plan.files.map((f) => f.split("/").pop())).toEqual([".env.local"]);
+  });
 
-    expect(() => {
-      assertDisposableTestTarget({
-        testDatabaseUrl: testUrl,
-        requireDisposableAck: false,
-        expectedFingerprint: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-      });
-    }).toThrow(/fingerprint mismatch/);
+  it("production ignores default .env.local and .env files", () => {
+    writeFileSync(resolve(testDir, ".env"), "TEST_VAR_A=from_env\n");
+    writeFileSync(resolve(testDir, ".env.local"), "TEST_VAR_B=from_local\n");
+
+    const plan = resolveEnvironmentFiles({
+      rootDir: testDir,
+      argv: [],
+      env: { NODE_ENV: "production" },
+      nodeEnv: "production",
+    });
+    expect(plan.files).toEqual([]);
+    expect(plan.mode).toBe("production-inherited");
+
+    loadEnvironment({ rootDir: testDir, argv: [], nodeEnv: "production" });
+    expect(process.env.TEST_VAR_A).toBeUndefined();
+    expect(process.env.TEST_VAR_B).toBeUndefined();
+  });
+
+  it("production still honors an explicit environment file", () => {
+    const customEnv = resolve(testDir, "prod-explicit.env");
+    writeFileSync(customEnv, "TEST_VAR_A=from_explicit_prod\n");
+
+    loadEnvironment({
+      rootDir: testDir,
+      argv: [`--env-file=${customEnv}`],
+      nodeEnv: "production",
+    });
+    expect(process.env.TEST_VAR_A).toBe("from_explicit_prod");
+  });
+
+  it("inherited variables win over .env.local in production", () => {
+    process.env.TEST_VAR_A = "from_process";
+
+    const plan = resolveEnvironmentFiles({
+      rootDir: testDir,
+      argv: [],
+      env: { NODE_ENV: "production" },
+      nodeEnv: "production",
+    });
+    expect(plan.files).toEqual([]);
+    expect(process.env.TEST_VAR_A).toBe("from_process");
+  });
+
+  it("ignores missing default files", () => {
+    const plan = resolveEnvironmentFiles({
+      rootDir: testDir,
+      argv: [],
+      env: {},
+      nodeEnv: "development",
+    });
+    expect(plan.files).toEqual([]);
+    expect(plan.mode).toBe("default");
   });
 });

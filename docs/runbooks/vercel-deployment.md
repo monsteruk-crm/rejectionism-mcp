@@ -23,6 +23,8 @@ Configure these variables in Vercel Project Settings > Environment Variables:
 
 > **Security Warning**: `/admin` and MCP require authentication (single shared credential, ADR 0003). Rotating `CAMPAIGNOS_PASSWORD` invalidates all admin sessions and MCP credentials at once. Do not commit or leak the credential.
 
+Environment loading in production: Vercel provides variables through the process environment and sets `NODE_ENV=production`. The shared loader (`scripts/lib/env-policy.mjs`) loads no default `.env*` files in production, so local `.env.local`/`.env` files are never read by CLI or standalone scripts there; inherited process variables win. Never upload or commit `.env.local` to the deployment. See ADR 0009 for the shared policy and the pending Prisma 8 contract-emission prebuild workflow.
+
 ### Build and Install Configuration
 
 - **Build Command**: `pnpm build` (automatically executes `prisma generate --config prisma7.config.ts && next build`)
@@ -117,5 +119,5 @@ npx @modelcontextprotocol/inspector http://localhost:3000/api/mcp
 ```
 
 1. Open the inspector URL in your browser.
-2. Verify discovery lists all 56 tools (`echo`, `check_database`, plus 54 `campaign_*` tools including the 8 memory tools and `campaign_set_asset_vector_master`). Listing tools is discovery only; invocation happens when you supply arguments.
+2. Verify discovery lists all 59 tools (`echo`, `check_database`, plus 57 `campaign_*` tools including the 8 memory tools, the 3 lifecycle tools and `campaign_set_asset_vector_master`). Listing tools is discovery only; invocation happens when you supply arguments.
 3. Execute `campaign_get_status` with `{}` to verify the live operational state.

@@ -1,4 +1,5 @@
 import "server-only";
+import { acquireLifecycleGuard, assertRefEditableTx, mapLifecycleError } from "./lifecycle";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
@@ -72,7 +73,7 @@ export async function listTags(
 
     return ok({ items: items.map(mapTagToDto), total, limit, offset });
   } catch (error) {
-    return handleServiceError(error);
+    return mapLifecycleError(error) ?? handleServiceError(error);
   }
 }
 
@@ -99,11 +100,13 @@ export async function tagEntity(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const entityTitle = await findEntityTitleTx(tx, input.entityType, input.entityId);
         if (entityTitle === null) {
           throw new Error("NOT_FOUND");
         }
 
+        await assertRefEditableTx(tx, input.entityType, input.entityId);
         let tag = await tx.tag.findUnique({ where: { slug } });
         let tagCreated = false;
         if (!tag) {
@@ -190,6 +193,7 @@ export async function untagEntity(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const entityTitle = await findEntityTitleTx(tx, input.entityType, input.entityId);
       if (entityTitle === null) {
         throw new Error("NOT_FOUND");
@@ -252,5 +256,5 @@ function mapTagServiceError(
   if (message === "NOT_FOUND") {
     return fail("NOT_FOUND", `${entityType} entity ${entityId} not found.`);
   }
-  return handleServiceError(error);
+  return mapLifecycleError(error) ?? handleServiceError(error);
 }

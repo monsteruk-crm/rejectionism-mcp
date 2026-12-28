@@ -223,3 +223,7 @@ text and is never authenticated identity.
 - Admin pages: `app/admin/memory/page.tsx`, `new/page.tsx`, `[id]/page.tsx`,
   `actions.ts`, `_components/`.
 - Human runbook: `docs/runbooks/mcp-usage.md`.
+
+## Amendment (2026-12-27): Memory Restore and Protected Chains
+
+ADR 0008 adds `restoreMemory` (MCP `campaign_restore_memory`, Admin Restore) and one narrow permanent-deletion case. Restore moves only `ARCHIVED` to `ACTIVE`, requires the observed version, and refuses a superseded row, a row with a successor, an expired row and a conflicting `ACTIVE` content hash (`ALREADY_EXISTS` with the active record's ID); key, lineage and expiry are preserved, and a matching `ACTIVE` repeat returns `changed: false`. Permanent deletion of Memory is limited to an archived tip with neither predecessor nor successor. The absolute claim that no memory can ever be hard-deleted is replaced by this narrow, human-only Admin exception; MCP still has no deletion capability.

@@ -1,6 +1,10 @@
 import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { AdminServiceError } from "../../_components/service-error";
+import { ArchivedBanner } from "../../_components/scope-tabs";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { DeletionPanel } from "../../_components/deletion-panel";
+import { archiveEntityAction, restoreEntityAction } from "../../lifecycle-actions";
 import { notFound } from "next/navigation";
 import { getWorkItemById, getRelationships } from "@/lib/campaign";
 import { getPrisma } from "@/lib/prisma";
@@ -72,11 +76,42 @@ export default async function EditWorkItemPage(props: { params: Promise<{ id: st
             <StatusBadge status={item.status} />
             <PriorityBadge priority={item.priority} />
           </div>
-          <span className="font-mono text-xs text-ink/70">Version {item.version}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs text-ink/70">Version {item.version}</span>
+            <LifecycleButton
+              action={item.archivedAt === null ? archiveEntityAction : restoreEntityAction}
+              entityType="WORK_ITEM"
+              id={item.id}
+              expectedVersion={item.version}
+              mode={item.archivedAt === null ? "archive" : "restore"}
+              recordLabel={item.title}
+              returnPath="/admin/work-items"
+              compact
+            />
+          </div>
         </div>
 
-        <EditWorkItemForm item={item} />
+        {item.archivedAt !== null ? (
+          <div className="space-y-4">
+            <ArchivedBanner recordLabel={item.title} href="/admin/work-items" />
+            <p className="font-sans text-xs italic text-ink/70">
+              Editing, new links and new files are blocked while this record is archived. Restore it
+              above to edit again.
+            </p>
+          </div>
+        ) : (
+          <EditWorkItemForm item={item} />
+        )}
       </div>
+
+      <DeletionPanel
+        entityType="WORK_ITEM"
+        id={item.id}
+        expectedVersion={item.version}
+        recordLabel={item.title}
+        returnHref="/admin/work-items"
+        available={item.archivedAt !== null}
+      />
 
       {/* Entity Connections */}
       <EntityConnections

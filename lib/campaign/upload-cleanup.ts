@@ -21,6 +21,9 @@ import { getStorageProvider } from "../storage/vercel-blob";
  * - ATTACHED files, representations, request receipts, and arbitrary store
  *   prefixes are never deleted. No queue, cron job, or worker exists; this
  *   service is exposed only through the cleanup CLI.
+ * - Upload files owned by a permanent-deletion operation (DeletionObject) are
+ *   excluded from selection and re-checked under the row lock, so this generic
+ *   cleanup can never race the deletion service for the same private object.
  */
 
 const RETENTION_MS = 24 * 60 * 60 * 1000;
@@ -89,6 +92,15 @@ export async function selectDiscardableUploadFiles(
     whereClause.uploadRequestId = options.requestId;
   }
 
+  // A pending deletion operation owns its files until cleanup verifies them.
+  const claimedByDeletion = await prisma.deletionObject.findMany({
+    where: { state: { not: "VERIFIED" } },
+    select: { uploadFileId: true },
+  });
+  if (claimedByDeletion.length > 0) {
+    whereClause.NOT = { id: { in: claimedByDeletion.map((row) => row.uploadFileId) } };
+  }
+
   const files = await prisma.uploadFile.findMany({
     where: whereClause,
     select: {
@@ -135,7 +147,10 @@ export async function discardUploadFile(
   options: { provider?: BlobStorageProvider } = {},
 ): Promise<
   | { ok: true; outcome: DiscardOutcome }
-  | { ok: false; error: "NOT_FOUND" | "FILE_ATTACHED" | "STORAGE_UNAVAILABLE" }
+  | {
+      ok: false;
+      error: "NOT_FOUND" | "FILE_ATTACHED" | "FILE_RESERVED" | "STORAGE_UNAVAILABLE";
+    }
 > {
   const prisma = getPrisma();
   const provider = options.provider ?? getStorageProvider();
@@ -174,6 +189,16 @@ export async function discardUploadFile(
           throw new Error("FILE_ATTACHED");
         }
 
+        // A permanent-deletion operation owns this object; its retryable
+        // cleanup is the only path allowed to remove it.
+        const deletionClaim = await tx.deletionObject.findFirst({
+          where: { uploadFileId: file.id, state: { not: "VERIFIED" } },
+          select: { id: true },
+        });
+        if (deletionClaim) {
+          throw new Error("FILE_RESERVED");
+        }
+
         blobPathname = file.blobPathname;
 
         if (file.status === "DISCARDED") {
@@ -199,6 +224,9 @@ export async function discardUploadFile(
     }
     if (message === "FILE_ATTACHED") {
       return { ok: false, error: "FILE_ATTACHED" };
+    }
+    if (message === "FILE_RESERVED") {
+      return { ok: false, error: "FILE_RESERVED" };
     }
     return { ok: false, error: "STORAGE_UNAVAILABLE" };
   }
@@ -289,6 +317,8 @@ export async function runUploadCleanup(
     } else if (result.error === "STORAGE_UNAVAILABLE") {
       failedCount += 1;
     }
+    // FILE_RESERVED is an expected exclusion (a deletion operation owns the
+    // object) and is neither a success nor a failure of this run.
   }
 
   return {

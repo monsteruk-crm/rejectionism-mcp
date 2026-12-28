@@ -52,6 +52,9 @@ import {
   updateMemory,
   supersedeMemory,
   archiveMemory,
+  archiveEntity,
+  restoreEntity,
+  restoreMemory,
   getMemory,
   listMemories,
   recallMemories,
@@ -105,6 +108,8 @@ import {
   UpdateMemoryInputSchema,
   SupersedeMemoryInputSchema,
   ArchiveMemoryInputSchema,
+  RestoreMemoryInputSchema,
+  LifecycleActionInputSchema,
   GetMemoryInputSchema,
   ListMemoriesQuerySchema,
   RecallMemoriesInputSchema,
@@ -143,6 +148,7 @@ import {
   UnlinkEntitiesOutputSchema,
   SearchOutputSchema,
   ActivityFeedOutputSchema,
+  LifecycleResultOutputSchema,
   MemoryDtoSchema,
   MemoryDetailDtoSchema,
   ListMemoriesOutputSchema,
@@ -195,7 +201,7 @@ export function registerCampaignTools(server: McpServer) {
     {
       title: "List Work Items",
       description:
-        "List and filter work items by status, minimum priority, due date, or text search in title/description.",
+        "List and filter work items by status, minimum priority, due date, text search, or lifecycle scope (current default, archived, all). Current excludes archived rows.",
       inputSchema: ListWorkItemsQuerySchema,
       outputSchema: ListWorkItemsOutputSchema,
       annotations: {
@@ -1553,6 +1559,90 @@ export function registerCampaignTools(server: McpServer) {
         res as unknown as Parameters<typeof toMcpToolResult>[0],
         (data: any) =>
           `Compiled context: ${data.canon.length} canon, ${data.recentDecisions.length} decisions, ${data.memories.length} memories, ${data.relatedWorkItems.length} work items, ${data.relatedAssets.length} assets, ${data.authorityWarnings.length} authority review notices.`,
+      );
+    },
+  );
+
+  // -----------------------------------------------------------
+  // Lifecycle: Archive / Restore (ADR 0008)
+  // -----------------------------------------------------------
+  server.registerTool(
+    "campaign_archive_entity",
+    {
+      title: "Archive Entity",
+      description:
+        "Archive one WorkItem, CanonEntry, Asset, Website, ContentItem or Contact using its ID and expectedVersion. Archiving is reversible, hides the record from current lists, search and context, and leaves workflow status (DONE, PUBLISHED, REDIRECT, SUPERSEDED), keys, relationships and files unchanged. Use campaign_restore_entity with the returned version to undo. A VERSION_CONFLICT means reread the record first. An ASSET with an open unexpired upload link or internal session returns LIFECYCLE_BLOCKED; revoke/cancel it first.",
+      inputSchema: LifecycleActionInputSchema,
+      outputSchema: LifecycleResultOutputSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (args) => {
+      const res = await archiveEntity(args, "mcp");
+      return toMcpToolResult(
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
+        (data: any) =>
+          data.changed
+            ? `Archived ${data.entityType} ${data.id} at version ${data.version}. Undo with campaign_restore_entity using expectedVersion ${data.version}.`
+            : `${data.entityType} ${data.id} was already archived at version ${data.version}; nothing changed.`,
+      );
+    },
+  );
+
+  server.registerTool(
+    "campaign_restore_entity",
+    {
+      title: "Restore Entity",
+      description:
+        "Restore one archived WorkItem, CanonEntry, Asset, Website, ContentItem or Contact using its ID and expectedVersion (use the version returned by archive). Restore preserves the original workflow status, keys, relationships and files and never reopens upload links or sessions. A matching repeat is a no-op. A VERSION_CONFLICT means reread the record.",
+      inputSchema: LifecycleActionInputSchema,
+      outputSchema: LifecycleResultOutputSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (args) => {
+      const res = await restoreEntity(args, "mcp");
+      return toMcpToolResult(
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
+        (data: any) =>
+          data.changed
+            ? `Restored ${data.entityType} ${data.id} at version ${data.version}.`
+            : `${data.entityType} ${data.id} was already current at version ${data.version}; nothing changed.`,
+      );
+    },
+  );
+
+  server.registerTool(
+    "campaign_restore_memory",
+    {
+      title: "Restore Memory",
+      description:
+        "Restore an ARCHIVED memory to ACTIVE using its ID and expectedVersion. Only ARCHIVED rows may be restored; SUPERSEDED rows, rows with a successor, expired rows, stale versions and content hashes owned by another ACTIVE memory are refused with a conflict link. Key, lineage and expiry are preserved. Archive remains available via campaign_archive_memory. Permanent deletion is a human-only Admin action and is never exposed through MCP.",
+      inputSchema: RestoreMemoryInputSchema,
+      outputSchema: UpdateMemoryOutputSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
+    },
+    async (args) => {
+      const res = await restoreMemory(args, "mcp");
+      return toMcpToolResult(
+        res as unknown as Parameters<typeof toMcpToolResult>[0],
+        (data: any) =>
+          data.changed
+            ? `Memory restored: "${data.memory.title}" (version ${data.memory.version}).`
+            : `Memory "${data.memory.title}" was already ACTIVE; nothing changed.`,
       );
     },
   );

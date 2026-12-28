@@ -9,6 +9,8 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
+import { scopeFilter } from "./scope";
 import { Prisma } from "@/app/generated/prisma/client";
 
 export interface WebsiteDto {
@@ -20,6 +22,7 @@ export interface WebsiteDto {
   repositoryUrl: string | null;
   deploymentUrl: string | null;
   notes: string | null;
+  archivedAt: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -34,6 +37,7 @@ export function mapWebsiteToDto(item: {
   repositoryUrl: string | null;
   deploymentUrl: string | null;
   notes: string | null;
+  archivedAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +51,7 @@ export function mapWebsiteToDto(item: {
     repositoryUrl: item.repositoryUrl,
     deploymentUrl: item.deploymentUrl,
     notes: item.notes,
+    archivedAt: item.archivedAt ? item.archivedAt.toISOString() : null,
     version: item.version,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -67,12 +72,16 @@ export async function createWebsite(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.website.findUnique({
         where: { domain: input.domain },
+        select: { id: true, archivedAt: true },
       });
 
       if (existing) {
-        throw new Error("ALREADY_EXISTS");
+        throw new Error(
+          `ALREADY_EXISTS:${existing.id}:${existing.archivedAt ? "archived" : "current"}`,
+        );
       }
 
       const created = await tx.website.create({
@@ -108,8 +117,18 @@ export async function createWebsite(
     return ok(mapWebsiteToDto(result));
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
-    if (msg === "ALREADY_EXISTS") {
-      return fail("ALREADY_EXISTS", `Website with domain "${input.domain}" already exists.`);
+    if (msg.startsWith("ALREADY_EXISTS")) {
+      const [, existingId, lifecycle] = msg.split(":");
+      if (lifecycle === "archived") {
+        return fail(
+          "ALREADY_EXISTS",
+          `An archived website with domain "${input.domain}" already exists (ID ${existingId}). Open /admin/websites/${existingId} and restore it instead of creating a duplicate.`,
+        );
+      }
+      return fail(
+        "ALREADY_EXISTS",
+        `Website with domain "${input.domain}" already exists${existingId ? ` (ID ${existingId})` : ""}.`,
+      );
     }
     return handleServiceError(error);
   }
@@ -129,12 +148,17 @@ export async function updateWebsite(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.website.findUnique({
         where: { id: input.id },
       });
 
       if (!existing) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (existing.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
       }
 
       if (existing.version !== input.expectedVersion) {
@@ -199,6 +223,9 @@ export async function updateWebsite(
         `Version conflict on website ${input.id}. Expected version ${input.expectedVersion}.`,
       );
     }
+    if (msg === "ARCHIVED_LOCKED") {
+      return fail("LIFECYCLE_BLOCKED", "This website is archived. Restore it before editing.");
+    }
     return handleServiceError(error);
   }
 }
@@ -228,17 +255,19 @@ export async function listWebsites(
     return handleServiceError(parsed.error);
   }
 
-  const { limit, offset } = parsed.data;
+  const { scope, limit, offset } = parsed.data;
 
   try {
     const prisma = getPrisma();
+    const where: Prisma.WebsiteWhereInput = { archivedAt: scopeFilter(scope) };
     const [items, total] = await Promise.all([
       prisma.website.findMany({
+        where,
         orderBy: [{ name: "asc" }, { domain: "asc" }, { id: "asc" }],
         take: limit,
         skip: offset,
       }),
-      prisma.website.count(),
+      prisma.website.count({ where }),
     ]);
 
     return ok({
