@@ -84,3 +84,17 @@ The CLI script:
 3. Commits the transaction and deletes the physical files from private Vercel Blob storage.
 4. Marks `deletedAt = now()` upon successful provider deletion (or leaves `deletedAt = null` for retry if the provider fails).
 5. Output prints candidate IDs, status, expected byte counts, and totals (never credentials, URLs, or token hashes).
+6. Upload files owned by a permanent-deletion operation (`DeletionObject` with state `PENDING`, `CLAIMED` or `VERIFIED`) are excluded from candidate selection **and** re-checked under the row lock. A reserved file is reported as `FILE_RESERVED` and left to the deletion cleanup path, so this CLI can never race it.
+
+### Permanent-deletion cleanup (ADR 0008)
+
+Private files block record deletion. A generic store label and a pathname
+cannot identify replacement bytes. Inspect existing work at
+`/admin/deletions/<operationId>` with the confirming session. Pending retries
+fail closed and leave provider objects untouched. Preserve these claims and
+exclude them from generic cleanup until immutable identity is available.
+
+Backup/restore reconciliation must distinguish: live representations,
+deletion-pending objects, verified-absent objects and ordinary abandoned
+upload files. A dry run of the generic cleanup CLI alone does not enumerate
+live objects.

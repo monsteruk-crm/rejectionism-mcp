@@ -11,7 +11,7 @@ The operational headquarters for **REJECTIONISM**, the satirical art movement bu
 - [Documentation Index](docs/00-index.md)
 - [Current Project Status](docs/STATUS.md)
 - [Project Architecture & Context](docs/PROJECT-CONTEXT.md)
-- [MCP Tools Contract (56 Tools)](docs/contracts/mcp-tools.md)
+- [MCP Tools Contract (59 Tools)](docs/contracts/mcp-tools.md)
 - [Assets and Uploads Contract](docs/contracts/assets-and-uploads.md)
 - [Asset Storage & Blob Runbook](docs/runbooks/asset-storage.md)
 - [Backup and Disaster Recovery Runbook](docs/runbooks/backup-restore.md)
@@ -34,10 +34,11 @@ CampaignOS exposes two primary interfaces powered by the same shared server-only
    - Single-use capability Upload Links management (`/admin/upload-links`) with one-time raw link display and regeneration.
    - Admin Bulk Ingestion (`/admin/assets/upload`) with grouping mode selection and direct multi-row Blob uploads.
    - Global Search (`/admin/search`) across all 8 registers and polymorphic tag associations.
+   - Archive / Restore lifecycle on the six ordinary registers (Current / Archived / All views with counts), explicit cross-page selection with atomic bulk archive/restore, and a separate human-only permanent-deletion danger section on archived records (server-derived review, five-minute single-use confirmation, private-file deletion blocked pending identity verification). See [ADR 0008](docs/adr/0008-human-only-permanent-deletion.md).
    - Management screens for Work Items, Canon, Decisions, Websites, Content Pieces, Contacts, and CampaignMemory (`/admin/memory`).
 
 2. **Remote MCP Server (`/api/mcp` and legacy `/mcp`)**:
-   - Stateless Model Context Protocol endpoint exposing 56 tools across all registers, diagnostics, uploads, relationships, tags, search, asset format selection/vector masters, and the durable cross-tool `CampaignMemory` (remember / update / supersede / archive / get / list / recall / get-context).
+   - Stateless Model Context Protocol endpoint exposing 59 tools (57 campaign plus 2 diagnostics) across all registers, diagnostics, uploads, relationships, tags, search, asset format selection/vector masters, archive/restore, and the durable cross-tool `CampaignMemory` (remember / update / supersede / archive / restore / get / list / recall / get-context). Permanent deletion is deliberately **not** available over MCP.
 
 3. **Public Upload Portal (`/upload/[token]`)**:
    - Capability-authorized, unauthenticated contributor submission page with real-time Blob uploads, server-side format/dimension verification, and atomic finalization.

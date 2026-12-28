@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, handleServiceError, ServiceResult } from "./results";
 import { entityHref } from "./entity-refs";
+import { scopeFilter } from "./scope";
 import { SearchQuerySchema, SearchResultDto, SearchOutputDto } from "./search-schemas";
 import type { CampaignEntityType } from "./tag-schemas";
 import { Prisma } from "@/app/generated/prisma/client";
@@ -90,7 +91,10 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
     return handleServiceError(parsed.error);
   }
 
-  const { query, entityTypes, tags, limit, offset } = parsed.data;
+  const { query, entityTypes, tags, scope, limit, offset } = parsed.data;
+  // One clock for the whole request so Memory expiry is consistent across
+  // count, candidate and snippet decisions.
+  const requestNow = new Date();
   const deduplicatedTags = tags && tags.length > 0 ? Array.from(new Set(tags)) : undefined;
   const targetTypes = entityTypes && entityTypes.length > 0 ? entityTypes : ALL_ENTITY_TYPES;
   const maxCandidateRows = limit + offset;
@@ -197,6 +201,7 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
             const where: Prisma.WorkItemWhereInput = requiredIds
               ? { AND: [textWhere, { id: { in: Array.from(requiredIds) } }] }
               : textWhere;
+            where.archivedAt = scopeFilter(scope);
 
             const [count, rows] = await Promise.all([
               tx.workItem.count({ where }),
@@ -242,6 +247,9 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
                 tags: rowTags,
                 updatedAt: row.updatedAt.toISOString(),
                 href: entityHref("WORK_ITEM", row.id),
+                archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+                version: row.version,
+                lifecycleLabel: row.archivedAt ? "ARCHIVED" : null,
               });
             }
           } else if (type === "CANON_ENTRY") {
@@ -258,6 +266,7 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
             const where: Prisma.CanonEntryWhereInput = requiredIds
               ? { AND: [textWhere, { id: { in: Array.from(requiredIds) } }] }
               : textWhere;
+            where.archivedAt = scopeFilter(scope);
 
             const [count, rows] = await Promise.all([
               tx.canonEntry.count({ where }),
@@ -302,9 +311,17 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
                 tags: rowTags,
                 updatedAt: row.updatedAt.toISOString(),
                 href: entityHref("CANON_ENTRY", row.id),
+                archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+                version: row.version,
+                lifecycleLabel: row.archivedAt ? "ARCHIVED" : null,
               });
             }
           } else if (type === "DECISION") {
+            // Decisions have no archive flag. Archived scope excludes them;
+            // current means "no successor"; all includes the whole history.
+            if (scope === "archived") {
+              continue;
+            }
             const textWhere: Prisma.DecisionWhereInput = {
               OR: [
                 { subject: { contains: escapedQuery, mode: "insensitive" } },
@@ -317,6 +334,9 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
             const where: Prisma.DecisionWhereInput = requiredIds
               ? { AND: [textWhere, { id: { in: Array.from(requiredIds) } }] }
               : textWhere;
+            if (scope === "current") {
+              where.supersededBy = { is: null };
+            }
 
             const [count, rows] = await Promise.all([
               tx.decision.count({ where }),
@@ -362,6 +382,9 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
                 tags: rowTags,
                 updatedAt: row.updatedAt.toISOString(),
                 href: entityHref("DECISION", row.id),
+                archivedAt: null,
+                version: null,
+                lifecycleLabel: row.supersededBy ? "SUPERSEDED" : null,
               });
             }
           } else if (type === "ASSET") {
@@ -393,6 +416,7 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
             const where: Prisma.AssetWhereInput = requiredIds
               ? { AND: [textWhere, { id: { in: Array.from(requiredIds) } }] }
               : textWhere;
+            where.archivedAt = scopeFilter(scope);
 
             const [count, rows] = await Promise.all([
               tx.asset.count({ where }),
@@ -452,6 +476,9 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
                 tags: rowTags,
                 updatedAt: row.updatedAt.toISOString(),
                 href: entityHref("ASSET", row.id),
+                archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+                version: row.version,
+                lifecycleLabel: row.archivedAt ? "ARCHIVED" : null,
               });
             }
           } else if (type === "WEBSITE") {
@@ -468,6 +495,7 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
             const where: Prisma.WebsiteWhereInput = requiredIds
               ? { AND: [textWhere, { id: { in: Array.from(requiredIds) } }] }
               : textWhere;
+            where.archivedAt = scopeFilter(scope);
 
             const [count, rows] = await Promise.all([
               tx.website.count({ where }),
@@ -512,6 +540,9 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
                 tags: rowTags,
                 updatedAt: row.updatedAt.toISOString(),
                 href: entityHref("WEBSITE", row.id),
+                archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+                version: row.version,
+                lifecycleLabel: row.archivedAt ? "ARCHIVED" : null,
               });
             }
           } else if (type === "CONTENT_ITEM") {
@@ -528,6 +559,7 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
             const where: Prisma.ContentItemWhereInput = requiredIds
               ? { AND: [textWhere, { id: { in: Array.from(requiredIds) } }] }
               : textWhere;
+            where.archivedAt = scopeFilter(scope);
 
             const [count, rows] = await Promise.all([
               tx.contentItem.count({ where }),
@@ -572,6 +604,9 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
                 tags: rowTags,
                 updatedAt: row.updatedAt.toISOString(),
                 href: entityHref("CONTENT_ITEM", row.id),
+                archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+                version: row.version,
+                lifecycleLabel: row.archivedAt ? "ARCHIVED" : null,
               });
             }
           } else if (type === "CONTACT") {
@@ -589,6 +624,7 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
             const where: Prisma.ContactWhereInput = requiredIds
               ? { AND: [textWhere, { id: { in: Array.from(requiredIds) } }] }
               : textWhere;
+            where.archivedAt = scopeFilter(scope);
 
             const [count, rows] = await Promise.all([
               tx.contact.count({ where }),
@@ -634,6 +670,106 @@ export async function searchCampaign(rawInput: unknown): Promise<ServiceResult<S
                 tags: rowTags,
                 updatedAt: row.updatedAt.toISOString(),
                 href: entityHref("CONTACT", row.id),
+                archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
+                version: row.version,
+                lifecycleLabel: row.archivedAt ? "ARCHIVED" : null,
+              });
+            }
+          } else if (type === "CAMPAIGN_MEMORY") {
+            // CampaignMemory uses its own status/expiry model (ADR 0007), not
+            // archivedAt. Search never exposes provenance (sourceLabel/sourceUrl)
+            // or any private Contact field.
+            const lifecycleWhere: Prisma.CampaignMemoryWhereInput =
+              scope === "current"
+                ? {
+                    status: "ACTIVE",
+                    OR: [{ expiresAt: null }, { expiresAt: { gt: requestNow } }],
+                  }
+                : scope === "archived"
+                  ? { status: "ARCHIVED" }
+                  : {};
+
+            const textWhere: Prisma.CampaignMemoryWhereInput = {
+              OR: [
+                { title: { contains: escapedQuery, mode: "insensitive" } },
+                { key: { contains: escapedQuery, mode: "insensitive" } },
+                { content: { contains: escapedQuery, mode: "insensitive" } },
+                ...(tagMatchedIds.length > 0 ? [{ id: { in: tagMatchedIds } }] : []),
+              ],
+            };
+
+            const where: Prisma.CampaignMemoryWhereInput = {
+              AND: [
+                lifecycleWhere,
+                textWhere,
+                ...(requiredIds ? [{ id: { in: Array.from(requiredIds) } }] : []),
+              ],
+            };
+
+            const [count, rows] = await Promise.all([
+              tx.campaignMemory.count({ where }),
+              tx.campaignMemory.findMany({
+                where,
+                orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+                take: maxCandidateRows,
+                select: {
+                  id: true,
+                  title: true,
+                  key: true,
+                  content: true,
+                  status: true,
+                  expiresAt: true,
+                  updatedAt: true,
+                  version: true,
+                },
+              }),
+            ]);
+
+            grandTotal += count;
+
+            const candidateIds = rows.map((r) => r.id);
+            const entityTags = await tx.entityTag.findMany({
+              where: { entityType: "CAMPAIGN_MEMORY", entityId: { in: candidateIds } },
+              include: { tag: true },
+            });
+            const tagsByEntity = new Map<string, string[]>();
+            for (const et of entityTags) {
+              const list = tagsByEntity.get(et.entityId) ?? [];
+              list.push(et.tag.slug);
+              tagsByEntity.set(et.entityId, list);
+            }
+
+            for (const row of rows) {
+              const rowTags = (tagsByEntity.get(row.id) ?? []).sort();
+              const matchingTags = rowTags.filter((slug) =>
+                slug.toLowerCase().includes(query.toLowerCase()),
+              );
+              const snippet = extractSnippet(
+                [row.title, row.key, row.content],
+                query,
+                matchingTags,
+              );
+              const isExpired =
+                row.expiresAt !== null && row.expiresAt.getTime() <= requestNow.getTime();
+              const lifecycleLabel =
+                isExpired && row.status === "ACTIVE"
+                  ? "EXPIRED"
+                  : row.status === "ACTIVE"
+                    ? null
+                    : row.status;
+
+              allCandidates.push({
+                entityType: "CAMPAIGN_MEMORY",
+                id: row.id,
+                title: row.title,
+                snippet,
+                status: lifecycleLabel ?? "ACTIVE",
+                tags: rowTags,
+                updatedAt: row.updatedAt.toISOString(),
+                href: entityHref("CAMPAIGN_MEMORY", row.id),
+                archivedAt: null,
+                version: row.version,
+                lifecycleLabel,
               });
             }
           }

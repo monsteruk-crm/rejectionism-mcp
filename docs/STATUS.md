@@ -1,13 +1,13 @@
 # Current status
 
-Updated: 2026-12-27.
+Updated: 2026-12-28.
 
 ## Capability
 
 - **Rejectionism CampaignOS**: Full shared domain service layer (`lib/campaign/`) backing both the `/admin` web interface and the remote MCP server.
 - **MCP Server Endpoints**:
-  - `/api/mcp` (canonical): Serves 56 tools, including 8 persistent-memory tools and the optional vector-master mutation, over Streamable HTTP with canonical instructions.
-  - `/mcp` (legacy compatibility): Serves the exact same authenticated 56 tools via the shared handler factory (`lib/mcp/handler.ts`).
+  - `/api/mcp` (canonical): Serves 59 tools (57 campaign + 2 diagnostics), including 8 persistent-memory tools, 3 lifecycle tools and the optional vector-master mutation, over Streamable HTTP with canonical instructions.
+  - `/mcp` (legacy compatibility): Serves the exact same authenticated 59 tools via the shared handler factory (`lib/mcp/handler.ts`).
   - Extended tool inputs: `campaign_activity_feed` supports `entityId` filtering, pagination `offset`, and strict `createdAt desc, id desc` ordering; `campaign_list_upload_links` supports effective `EXPIRED` status and `targetAssetId` filtering; `campaign_revoke_upload_link` correctly reports `changed: false` on idempotent repeats.
 - **Admin Interface (`/admin`)**:
   - Command Dashboard with status counters, Now, Next, Blocked, Missing assets, Website statuses, Recent decisions, Activity feed, and search.
@@ -33,11 +33,21 @@ Updated: 2026-12-27.
   - `GET /api/assets/representations/[id]/derivative` renders deterministic PNG/WebP copies on demand through `lib/campaign/image-derivatives.ts` (sharp): fitted inside the requested box, never enlarged or cropped, alpha preserved, metadata stripped, 4096 px per axis, 32 MiB input, 8 MiB output. Nothing is stored and no revision or Activity row is written.
   - Admin asset detail offers **Add format or size** on every revision (including empty ones), which opens the internal upload flow with the parent asset and exact revision preselected and shown before confirmation; set/replace/clear vector controls sit on each eligible SVG row and never demand a master.
   - **Migration prerequisite:** the column must be applied (`pnpm db:deploy`) before serving a build that contains the matching Prisma client, because asset reads select `isVectorMaster`.
+- **Archive, Restore and Permanent Deletion (ADR 0008, authored 2026-12-27)**:
+  - Nullable `archivedAt` on the six ordinary registers in migration `20261227130000_lifecycle_archive_and_deletion`; Memory keeps its own status model, Decisions stay immutable, and revisions/representations/Activity/Tags/relations get no standalone lifecycle.
+  - One shared lifecycle service (`lib/campaign/lifecycle.ts`) behind Admin Server Actions and MCP `campaign_archive_entity` / `campaign_restore_entity` / `campaign_restore_memory`; single and bulk requests are atomic, version-guarded, audited once per real transition, and no-op repeats write nothing.
+  - `LifecycleGuard` singleton orders writers: ordinary writes take `FOR SHARE`, archive/restore/deletion take `FOR UPDATE` and re-read protected state afterwards. Archived rows reject edits, new links, tags, revisions, representation changes and decision-driven Canon updates with `LIFECYCLE_BLOCKED`.
+  - One `scope: current | archived | all` contract (default current) for the six lists, Canon key lookups and global search, applied before counts, ordering and pagination; dashboard, pickers, context packs and search exclude archived rows in current scope. Archived Canon is non-authoritative and cannot influence agent context.
+  - Reserved Canon keys and Website domains stay reserved while archived (`ALREADY_EXISTS` with the archived ID and a Restore link). Seed and legacy backfill skip archived and marker-suppressed identities.
+  - Admin deletion uses a session-bound review, exact phrase, fresh password and a transaction followed by a session-scoped result page. Private files block deletion. Pending object retries refuse provider access. MCP exposes no deletion tool.
+  - Whole-record deletion covers the six registers and eligible standalone archived Memory. **Selective representation removal inside a retained asset is not implemented** and returns an explicit blocker.
+  - **Migration prerequisite:** apply `20261227130000_lifecycle_archive_and_deletion` before serving a build that selects `archivedAt` or the deletion tables.
+
 - **Persistent Memory (ADR 0007)**:
   - The Admin Memory list displays matching records and preserves filters through pagination. Memory expiry and search filters apply before sorting. Context packs report omissions from memory and authority warnings independently.
   - Durable, provenance-bearing CampaignMemory records are shared by Admin and eight MCP tools; stable keys transfer atomically to successors and context packs return persisted category, confidence, source, URL, and version metadata.
 - **Database Architecture**:
-  - Prisma 7 schema with 16 campaign domain models plus the bootstrap User model and 8 authored migrations.
+  - Prisma 7 schema with 16 campaign domain models plus the bootstrap User model and 9 authored migrations.
   - Integer-based optimistic concurrency (`version`) and transactional audit logging on all mutations.
 
 ## Verification evidence
@@ -54,6 +64,20 @@ The follow-up review passed TypeScript, lint, 367 unit tests, an isolated produc
 The formatting cleanup pass on 2026-12-27 at `96f4ab5` reformatted the 105 flagged files (Prettier 3.9.6, `.prettierrc` and `.prettierignore` unchanged) and `pnpm format:check` now exits zero with no remaining flagged files. Formatting was the only change: whitespace, line wrapping, redundant type-union and cast parentheses, JSX text expression spacing, Markdown table delimiter widths, list-marker normalization, and `----` to `---` rules. No runtime behaviour, schema, generated Prisma client, or lockfile content changed.
 
 That pass re-ran the CI-ordered checks on this checkout: `db:validate`, `db:generate`, `type-check`, `lint`, `format:check`, 367 unit tests in 38 files, the production build with the workflow's dummy build environment, and `git diff --check`, all passing. The integration harness ran separately against a temporary loopback PostgreSQL 18.7 cluster (`127.0.0.1:55432`, database `campaignos_it`, guard `CAMPAIGNOS_TEST_DISPOSABLE=1`), not against the operational database: migrations, backfill and seed plus 87 tests in 13 files passed. MCP smoke checks, browser acceptance, attachment and upload transport, provider callbacks, deployment and the Blob store were not exercised in this pass, and no ADR applies to routine formatting cleanup.
+
+### Lifecycle and deletion pass (2026-12-27, implementation only)
+
+The lifecycle, scope, bulk-selection and permanent-deletion work was implemented on this checkout without any database write. `pnpm db:validate`, `pnpm db:generate`, `pnpm type-check`, `pnpm lint`, `pnpm format:check`, `pnpm test` (417 unit tests in 42 files), `pnpm build` with the workflow dummy build environment, and `pnpm exec tsc --noEmit` all exited zero. `git diff --check` was clean.
+
+Independent verification on 2026-12-27 applied five pending migrations to test and one to production. Both reached 9/9 with matching checksums, Prisma status and application readiness via direct Postgres connection overrides. Both default local MCP database credentials failed authentication. No stored configuration or deployment changed. Both local MCP routes against test exposed 59 tools and passed 19 read checks each with three empty-list skips.
+
+### Local verification (2026-12-28)
+
+Rotated direct and pooled connections in `.env.local` passed table read probes. Default Prisma status found nine current migrations. The managed URLs still collide under the integration guard. All write checks used a new loopback PostgreSQL 18 cluster with synthetic credentials and Blob disabled. All 417 unit and 110 integration tests passed, including repeated integration runs on the same database.
+
+Chrome at `http://localhost:3159` exercised all six registers and Memory through archive/restore, a stale Contact conflict, cross-page asset selection, mixed search selection, cancellation, invalid confirmation and file-free Work Item deletion. MCP verified retained Activity. Both local routes advertised 59 tools and rejected anonymous GET. Each read smoke run passed 18 checks with four empty-list skips.
+
+**Acceptance remains partial.** Private-file deletion, provider recovery and selective representation removal remain blocked. The full manual runbook, concurrent upload/archive interleavings and deployed behavior are unverified.
 
 ## Deferred work
 

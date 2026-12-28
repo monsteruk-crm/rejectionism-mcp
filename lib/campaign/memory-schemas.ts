@@ -265,6 +265,14 @@ export const ArchiveMemoryInputSchema = z
   .strict();
 export type ArchiveMemoryInput = z.infer<typeof ArchiveMemoryInputSchema>;
 
+export const RestoreMemoryInputSchema = z
+  .object({
+    id: EntityIdSchema,
+    expectedVersion: MemoryExpectedVersionSchema,
+  })
+  .strict();
+export type RestoreMemoryInput = z.infer<typeof RestoreMemoryInputSchema>;
+
 export const GetMemoryInputSchema = z
   .object({
     id: EntityIdSchema.optional(),
@@ -435,6 +443,13 @@ export interface MemoryRememberOutputDto {
 export interface MemoryUpdateOutputDto {
   memory: MemoryDto;
   changed: boolean;
+}
+
+export interface MemoryRestoreOutputDto {
+  memory: MemoryDto;
+  changed: boolean;
+  /** Present when an ACTIVE duplicate hash owns the content instead. */
+  conflictingActiveMemoryId?: string | null;
 }
 
 export interface MemorySupersedeOutputDto {

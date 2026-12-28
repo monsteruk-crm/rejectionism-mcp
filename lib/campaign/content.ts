@@ -9,6 +9,8 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
+import { scopeFilter } from "./scope";
 import { Prisma } from "@/app/generated/prisma/client";
 
 export interface ContentItemDto {
@@ -20,6 +22,7 @@ export interface ContentItemDto {
   scheduledFor: string | null;
   publishedUrl: string | null;
   notes: string | null;
+  archivedAt: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -34,6 +37,7 @@ export function mapContentItemToDto(item: {
   scheduledFor: Date | null;
   publishedUrl: string | null;
   notes: string | null;
+  archivedAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -47,6 +51,7 @@ export function mapContentItemToDto(item: {
     scheduledFor: item.scheduledFor ? item.scheduledFor.toISOString() : null,
     publishedUrl: item.publishedUrl,
     notes: item.notes,
+    archivedAt: item.archivedAt ? item.archivedAt.toISOString() : null,
     version: item.version,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -139,12 +144,17 @@ export async function updateContentItem(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.contentItem.findUnique({
         where: { id: input.id },
       });
 
       if (!existing) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (existing.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
       }
 
       if (existing.version !== input.expectedVersion) {
@@ -229,6 +239,9 @@ export async function updateContentItem(
         `Version conflict on content item ${input.id}. Expected version ${input.expectedVersion}.`,
       );
     }
+    if (msg === "ARCHIVED_LOCKED") {
+      return fail("LIFECYCLE_BLOCKED", "This content item is archived. Restore it before editing.");
+    }
     if (msg.startsWith("VALIDATION:")) {
       return fail("VALIDATION_ERROR", msg.replace("VALIDATION:", ""));
     }
@@ -263,11 +276,14 @@ export async function listContentItems(
     return handleServiceError(parsed.error);
   }
 
-  const { status, limit, offset } = parsed.data;
+  const { status, scope, limit, offset } = parsed.data;
 
   try {
     const prisma = getPrisma();
-    const where: Prisma.ContentItemWhereInput = status ? { status } : {};
+    const where: Prisma.ContentItemWhereInput = {
+      ...(status ? { status } : {}),
+    };
+    where.archivedAt = scopeFilter(scope);
 
     const [items, total] = await Promise.all([
       prisma.contentItem.findMany({

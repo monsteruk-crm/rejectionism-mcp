@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
 import { getTrustedOrigin } from "../auth/origin";
 import { mapRepresentationToDto, RepresentationDto, RepresentationRowLike } from "./asset-dtos";
 import {
@@ -120,9 +121,10 @@ export async function addAssetRepresentation(
     const trustedOrigin = getTrustedOrigin();
 
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const revision = await tx.assetRevision.findUnique({
         where: { id: input.assetRevisionId },
-        include: { asset: { select: { id: true, status: true, version: true } } },
+        include: { asset: { select: { id: true, status: true, version: true, archivedAt: true } } },
       });
 
       if (!revision) {
@@ -130,6 +132,10 @@ export async function addAssetRepresentation(
       }
 
       const asset = revision.asset;
+
+      if (asset.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
+      }
 
       if (asset.status === "SUPERSEDED") {
         throw new Error("SUPERSEDED_REJECTED");
@@ -202,11 +208,14 @@ export async function setPrimaryAssetRepresentation(
     const prisma = getPrisma();
 
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const representation = await tx.assetRepresentation.findUnique({
         where: { id: input.representationId },
         include: {
           assetRevision: {
-            include: { asset: { select: { id: true, status: true, version: true } } },
+            include: {
+              asset: { select: { id: true, status: true, version: true, archivedAt: true } },
+            },
           },
         },
       });
@@ -216,6 +225,10 @@ export async function setPrimaryAssetRepresentation(
       }
 
       const asset = representation.assetRevision.asset;
+
+      if (asset.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
+      }
 
       if (asset.status === "SUPERSEDED") {
         throw new Error("SUPERSEDED_REJECTED");

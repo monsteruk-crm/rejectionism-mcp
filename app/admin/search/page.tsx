@@ -1,13 +1,16 @@
 import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { AdminServiceError } from "../_components/service-error";
-import { searchCampaign, OriginalEntityType } from "@/lib/campaign";
+import { searchCampaign } from "@/lib/campaign";
+import type { CampaignEntityType } from "@/lib/campaign/tag-schemas";
+import { parseUiScope, selectionScopeKey } from "@/lib/admin/scope";
+import { SelectionBar, SelectionScope, RowSelect } from "../_components/selection";
 import { StatusBadge } from "../_components/badge";
 import { Pagination } from "../_components/pagination";
 
 export const dynamic = "force-dynamic";
 
-const ALL_TYPES: Array<{ label: string; value: OriginalEntityType }> = [
+const ALL_TYPES: Array<{ label: string; value: CampaignEntityType }> = [
   { label: "Work Items", value: "WORK_ITEM" },
   { label: "Canon", value: "CANON_ENTRY" },
   { label: "Decisions", value: "DECISION" },
@@ -15,6 +18,7 @@ const ALL_TYPES: Array<{ label: string; value: OriginalEntityType }> = [
   { label: "Websites", value: "WEBSITE" },
   { label: "Content", value: "CONTENT_ITEM" },
   { label: "Contacts", value: "CONTACT" },
+  { label: "Memory", value: "CAMPAIGN_MEMORY" },
 ];
 
 export default async function GlobalSearchPage(props: {
@@ -23,10 +27,12 @@ export default async function GlobalSearchPage(props: {
     types?: string;
     tags?: string;
     offset?: string;
+    scope?: string;
   }>;
 }) {
   await requireAdminPage();
   const searchParams = await props.searchParams;
+  const scope = parseUiScope(searchParams.scope);
   const q = searchParams.q ? searchParams.q.trim() : "";
   const typesParam = searchParams.types;
   const tagsParam = searchParams.tags;
@@ -36,7 +42,7 @@ export default async function GlobalSearchPage(props: {
     ? (typesParam
         .split(",")
         .map((t) => t.trim())
-        .filter(Boolean) as OriginalEntityType[])
+        .filter(Boolean) as CampaignEntityType[])
     : undefined;
 
   const selectedTags = tagsParam
@@ -50,6 +56,7 @@ export default async function GlobalSearchPage(props: {
   if (q.length > 0) {
     searchResult = await searchCampaign({
       query: q,
+      scope,
       entityTypes: selectedTypes,
       tags: selectedTags,
       limit: 25,
@@ -59,6 +66,9 @@ export default async function GlobalSearchPage(props: {
 
   return (
     <div className="space-y-8">
+      <SelectionScope
+        scopeKey={selectionScopeKey("search", { q, types: typesParam, tags: tagsParam, scope })}
+      />
       {/* Header */}
       <div className="flex flex-col gap-2 border-b-2 border-ink pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -80,6 +90,16 @@ export default async function GlobalSearchPage(props: {
       {/* Search Input Form */}
       <div className="border-2 border-ink bg-paper p-6 shadow-[4px_4px_0px_0px_rgba(13,13,13,1)]">
         <form method="GET" action="/admin/search" className="space-y-4">
+          {typesParam && <input type="hidden" name="types" value={typesParam} />}
+          {tagsParam && <input type="hidden" name="tags" value={tagsParam} />}
+          <label className="text-sm font-bold">
+            Lifecycle{" "}
+            <select key={scope} name="scope" defaultValue={scope} className="border border-ink p-2">
+              <option value="current">Current</option>
+              <option value="archived">Archived</option>
+              <option value="all">All</option>
+            </select>
+          </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               type="text"
@@ -104,7 +124,7 @@ export default async function GlobalSearchPage(props: {
               const isSelected = selectedTypes ? selectedTypes.includes(type.value) : false;
 
               // Toggle type in search query
-              let nextTypes: OriginalEntityType[];
+              let nextTypes: CampaignEntityType[];
               if (!selectedTypes || selectedTypes.length === 0) {
                 nextTypes = [type.value];
               } else if (isSelected) {
@@ -114,6 +134,7 @@ export default async function GlobalSearchPage(props: {
               }
 
               const params = new URLSearchParams();
+              params.set("scope", scope);
               if (q) params.set("q", q);
               if (tagsParam) params.set("tags", tagsParam);
               if (nextTypes.length > 0 && nextTypes.length < ALL_TYPES.length) {
@@ -153,11 +174,11 @@ export default async function GlobalSearchPage(props: {
       {q.length === 0 ? (
         <div className="border-2 border-ink bg-cream p-8 text-center font-sans text-xs text-ink/70">
           <p className="font-heading text-base font-bold uppercase text-ink">
-            Enter a query above to search all seven registers
+            Enter a query above to search all eight registers
           </p>
           <p className="mt-1">
             Searches Work Items, Canon Facts, Decisions, Visual Assets, Websites, Content Items,
-            Contacts, and Tag associations.
+            Contacts, Memory, and Tag associations.
           </p>
         </div>
       ) : searchResult && !searchResult.ok ? (
@@ -189,6 +210,22 @@ export default async function GlobalSearchPage(props: {
                 >
                   <div className="flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      {item.version !== null &&
+                        item.entityType !== "CAMPAIGN_MEMORY" &&
+                        item.entityType !== "DECISION" && (
+                          <RowSelect
+                            target={{
+                              entityType: item.entityType,
+                              id: item.id,
+                              version: item.version,
+                              archived: item.archivedAt !== null,
+                              label: item.title,
+                            }}
+                          />
+                        )}
+                      {item.lifecycleLabel && item.lifecycleLabel !== item.status && (
+                        <strong>{item.lifecycleLabel}</strong>
+                      )}
                       <span className="border border-ink bg-ink px-2 py-0.5 font-heading text-[10px] font-bold uppercase tracking-wider text-cream">
                         {item.entityType.replace(/_/g, " ")}
                       </span>
@@ -247,6 +284,7 @@ export default async function GlobalSearchPage(props: {
           )}
         </div>
       ) : null}
+      <SelectionBar scope={scope} />
     </div>
   );
 }

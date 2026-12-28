@@ -4,7 +4,7 @@ Read [agent rules](../AGENTS.md), [status](STATUS.md), and [project context](PRO
 
 ## Contracts & Architecture
 
-- [MCP tools contract](contracts/mcp-tools.md): Arguments, results, error codes, and annotations for all 56 CampaignOS tools and bootstrap diagnostics.
+- [MCP tools contract](contracts/mcp-tools.md): Arguments, results, error codes, and annotations for all 57 CampaignOS tools and two bootstrap diagnostics (59 total).
 - [Assets and uploads contract](contracts/assets-and-uploads.md): Hierarchy, file limits, capability token state machine, and private delivery.
 - [Architecture Decision Records (ADRs)](adr/README.md):
   - [ADR 0001: Temporary Unauthenticated Fail-Closed Test Mode](adr/0001-unauthenticated-test-mode.md)
@@ -14,6 +14,7 @@ Read [agent rules](../AGENTS.md), [status](STATUS.md), and [project context](PRO
   - [ADR 0005: Polymorphic Entity Tags and Directed Relationships](adr/0005-polymorphic-entity-tags-and-relations.md)
   - [ADR 0006: Internal Upload Sessions, Purpose Separation, and Shared Recovery](adr/0006-internal-upload-sessions-and-recovery.md)
   - [ADR 0007: CampaignOS Persistent Cross-Tool Memory](adr/0007-campaignos-persistent-cross-tool-memory.md)
+  - [ADR 0008: Human-Only Permanent Deletion with a Shared Archive Lifecycle](adr/0008-human-only-permanent-deletion.md)
 
 ## Runbooks & Operations
 

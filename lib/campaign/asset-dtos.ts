@@ -217,6 +217,7 @@ export function mapAssetDetailToDto(
     sourceFilename: string | null;
     url: string | null;
     notes: string | null;
+    archivedAt: Date | null;
     version: number;
     createdAt: Date;
     updatedAt: Date;
@@ -246,6 +247,7 @@ export function mapAssetDetailToDto(
     sourceFilename: asset.sourceFilename,
     url: asset.url,
     notes: asset.notes,
+    archivedAt: asset.archivedAt ? asset.archivedAt.toISOString() : null,
     version: asset.version,
     createdAt: asset.createdAt.toISOString(),
     updatedAt: asset.updatedAt.toISOString(),

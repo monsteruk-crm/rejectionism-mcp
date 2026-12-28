@@ -140,4 +140,42 @@ describe("MCP Tool Contracts (CampaignOS Tools)", () => {
       openWorldHint: true,
     });
   });
+
+  it("exposes archive/restore over MCP but never permanent deletion", () => {
+    const server = new McpServer({ name: "test-server", version: "1.0.0" });
+    registerBootstrapTools(server);
+    registerCampaignTools(server);
+
+    const tools = (server as any)._registeredTools as Record<string, any>;
+
+    // campaign_archive_entity: reversible but destructive to current visibility
+    expect(tools.campaign_archive_entity.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+
+    // campaign_restore_entity: reversible write
+    expect(tools.campaign_restore_entity.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+
+    // campaign_restore_memory: reversible write under Memory's own rules
+    expect(tools.campaign_restore_memory.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    });
+
+    // Permanent deletion is human-only: no tool may claim or perform it.
+    const deletionLike = Object.keys(tools).filter((name) =>
+      /delet|purge|destroy|hard-?delete/i.test(name),
+    );
+    expect(deletionLike).toEqual([]);
+  });
 });

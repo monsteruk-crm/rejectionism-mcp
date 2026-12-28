@@ -5,30 +5,60 @@ import { listWorkItems } from "@/lib/campaign";
 import { StatusBadge, PriorityBadge } from "../_components/badge";
 import { CreateWorkItemForm } from "../_components/forms/work-item-form";
 import { Pagination } from "../_components/pagination";
+import { ScopeTabs } from "../_components/scope-tabs";
+import { SelectionScope, RowSelect, SelectionBar } from "../_components/selection";
+import { LifecycleButton } from "../_components/lifecycle-button";
+import { archiveEntityAction, restoreEntityAction } from "../lifecycle-actions";
+import { parseUiScope, selectionScopeKey } from "@/lib/admin/scope";
 
 export const dynamic = "force-dynamic";
 
 export default async function WorkItemsListPage(props: {
-  searchParams: Promise<{ status?: string; search?: string; offset?: string }>;
+  searchParams: Promise<{ status?: string; search?: string; offset?: string; scope?: string }>;
 }) {
   await requireAdminPage();
   const searchParams = await props.searchParams;
   const statusFilter = searchParams.status;
   const searchQuery = searchParams.search;
   const offset = searchParams.offset ? Math.max(0, parseInt(searchParams.offset, 10) || 0) : 0;
+  const scope = parseUiScope(searchParams.scope);
 
-  const result = await listWorkItems({
-    status: statusFilter,
-    search: searchQuery,
-    limit: 25,
-    offset,
-  });
+  const [result, currentTab, archivedTab, allTab] = await Promise.all([
+    listWorkItems({ status: statusFilter, search: searchQuery, scope, limit: 25, offset }),
+    listWorkItems({
+      status: statusFilter,
+      search: searchQuery,
+      scope: "current",
+      limit: 1,
+      offset: 0,
+    }),
+    listWorkItems({
+      status: statusFilter,
+      search: searchQuery,
+      scope: "archived",
+      limit: 1,
+      offset: 0,
+    }),
+    listWorkItems({ status: statusFilter, search: searchQuery, scope: "all", limit: 1, offset: 0 }),
+  ]);
+  const counts = {
+    current: currentTab.ok ? currentTab.data.total : 0,
+    archived: archivedTab.ok ? archivedTab.data.total : 0,
+    all: allTab.ok ? allTab.data.total : 0,
+  };
 
   const items = result.ok ? result.data.items : [];
   const total = result.ok ? result.data.total : 0;
 
   return (
     <div className="space-y-8">
+      <SelectionScope
+        scopeKey={selectionScopeKey("work-items", {
+          status: statusFilter,
+          search: searchQuery,
+          scope,
+        })}
+      />
       <div className="flex flex-col gap-2 border-b-2 border-ink pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-heading text-xs font-bold uppercase tracking-wider text-rejection-red">
@@ -73,6 +103,13 @@ export default async function WorkItemsListPage(props: {
         ))}
       </div>
 
+      <ScopeTabs
+        basePath="/admin/work-items"
+        scope={scope}
+        counts={counts}
+        filters={{ status: statusFilter, search: searchQuery }}
+      />
+
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Work Items Table */}
         <div className="border-2 border-ink bg-paper p-6 shadow-[4px_4px_0px_0px_rgba(13,13,13,1)] lg:col-span-2">
@@ -85,6 +122,9 @@ export default async function WorkItemsListPage(props: {
               <table className="w-full text-left font-sans text-xs">
                 <thead className="border-b-2 border-ink font-heading uppercase text-ink">
                   <tr>
+                    <th className="w-8 py-2 pr-1">
+                      <span className="sr-only">Select</span>
+                    </th>
                     <th className="py-2 pr-2">Priority</th>
                     <th className="py-2 pr-4">Title</th>
                     <th className="py-2 pr-2">Status</th>
@@ -95,6 +135,17 @@ export default async function WorkItemsListPage(props: {
                 <tbody className="divide-y divide-ink/15">
                   {items.map((item) => (
                     <tr key={item.id} className="hover:bg-cream">
+                      <td className="py-3 pr-1">
+                        <RowSelect
+                          target={{
+                            entityType: "WORK_ITEM",
+                            id: item.id,
+                            version: item.version,
+                            label: item.title,
+                            archived: item.archivedAt !== null,
+                          }}
+                        />
+                      </td>
                       <td className="py-3 pr-2">
                         <PriorityBadge priority={item.priority} />
                       </td>
@@ -121,12 +172,27 @@ export default async function WorkItemsListPage(props: {
                       </td>
                       <td className="py-3 pr-2 font-mono text-ink/60">v{item.version}</td>
                       <td className="py-3 text-right whitespace-nowrap">
-                        <Link
-                          href={`/admin/work-items/${item.id}`}
-                          className="border border-ink bg-cream px-2 py-1 font-heading text-[11px] font-bold uppercase hover:bg-ink hover:text-cream"
-                        >
-                          Edit
-                        </Link>
+                        {item.archivedAt === null ? (
+                          <Link
+                            href={`/admin/work-items/${item.id}`}
+                            className="border border-ink bg-cream px-2 py-1 font-heading text-[11px] font-bold uppercase hover:bg-ink hover:text-cream"
+                          >
+                            Edit
+                          </Link>
+                        ) : null}
+                        <span className="ml-2 inline-block align-middle">
+                          <LifecycleButton
+                            action={
+                              item.archivedAt === null ? archiveEntityAction : restoreEntityAction
+                            }
+                            entityType="WORK_ITEM"
+                            id={item.id}
+                            expectedVersion={item.version}
+                            mode={item.archivedAt === null ? "archive" : "restore"}
+                            recordLabel={item.title}
+                            compact
+                          />
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -151,6 +217,8 @@ export default async function WorkItemsListPage(props: {
         {/* Create Work Item Form */}
         <CreateWorkItemForm />
       </div>
+
+      <SelectionBar scope={scope} />
     </div>
   );
 }

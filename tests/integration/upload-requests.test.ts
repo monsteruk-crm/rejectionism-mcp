@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, test } from "vitest";
 import {
   authorizeUploadFileTransfer,
+  archiveEntity,
+  createAdminUploadSession,
   createAsset,
   createUploadRequest,
   finalizeUploadRequest,
@@ -210,6 +212,27 @@ describe("Upload request lifecycle", () => {
     );
     expectFail(await createUploadRequest({ title: "bounds", maxItems: 0 }), "VALIDATION_ERROR");
     expectFail(await createUploadRequest({ title: "bounds", maxItems: 51 }), "VALIDATION_ERROR");
+  });
+
+  test("archived assets reject both upload purposes, including revision targets", async () => {
+    const asset = expectOk(
+      await createAsset({ id: `${runId}-archived`, name: runId, kind: "test" }),
+    );
+    knownAssetIds.push(asset.id);
+    const revision = await getPrisma().assetRevision.findFirstOrThrow({
+      where: { assetId: asset.id },
+    });
+    expectOk(
+      await archiveEntity({ entityType: "ASSET", id: asset.id, expectedVersion: asset.version }),
+    );
+    expectFail(
+      await createAdminUploadSession({ targetRevisionId: revision.id }),
+      "LIFECYCLE_BLOCKED",
+    );
+    expectFail(
+      await createUploadRequest({ title: "blocked", targetAssetId: asset.id }),
+      "LIFECYCLE_BLOCKED",
+    );
   });
 
   test("resolves targets in the creation transaction and rejects mismatches", async () => {

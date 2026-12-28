@@ -117,5 +117,5 @@ npx @modelcontextprotocol/inspector http://localhost:3000/api/mcp
 ```
 
 1. Open the inspector URL in your browser.
-2. Verify discovery lists all 56 tools (`echo`, `check_database`, plus 54 `campaign_*` tools including the 8 memory tools and `campaign_set_asset_vector_master`). Listing tools is discovery only; invocation happens when you supply arguments.
+2. Verify discovery lists all 59 tools (`echo`, `check_database`, plus 57 `campaign_*` tools including the 8 memory tools, the 3 lifecycle tools and `campaign_set_asset_vector_master`). Listing tools is discovery only; invocation happens when you supply arguments.
 3. Execute `campaign_get_status` with `{}` to verify the live operational state.

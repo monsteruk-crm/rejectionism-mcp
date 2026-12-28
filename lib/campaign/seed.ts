@@ -9,21 +9,22 @@ import {
 } from "../../prisma/seed-data";
 import { createActivityTx } from "./activity";
 import { isExternalHttpUrl } from "./external-url";
+import { suppressionKeyFor } from "./deletion";
 import { Prisma } from "@/app/generated/prisma/client";
 
 export interface SeedResultSummary {
-  canon: { created: number; updated: number; unchanged: number };
-  websites: { created: number; updated: number; unchanged: number };
-  workItems: { created: number; updated: number; unchanged: number };
-  assets: { created: number; updated: number; unchanged: number };
+  canon: { created: number; updated: number; unchanged: number; skipped: number };
+  websites: { created: number; updated: number; unchanged: number; skipped: number };
+  workItems: { created: number; updated: number; unchanged: number; skipped: number };
+  assets: { created: number; updated: number; unchanged: number; skipped: number };
 }
 
 export async function seedCampaignData(): Promise<ServiceResult<SeedResultSummary>> {
   const summary: SeedResultSummary = {
-    canon: { created: 0, updated: 0, unchanged: 0 },
-    websites: { created: 0, updated: 0, unchanged: 0 },
-    workItems: { created: 0, updated: 0, unchanged: 0 },
-    assets: { created: 0, updated: 0, unchanged: 0 },
+    canon: { created: 0, updated: 0, unchanged: 0, skipped: 0 },
+    websites: { created: 0, updated: 0, unchanged: 0, skipped: 0 },
+    workItems: { created: 0, updated: 0, unchanged: 0, skipped: 0 },
+    assets: { created: 0, updated: 0, unchanged: 0, skipped: 0 },
   };
 
   try {
@@ -31,11 +32,37 @@ export async function seedCampaignData(): Promise<ServiceResult<SeedResultSummar
 
     await prisma.$transaction(
       async (tx) => {
+        // Deletion markers suppress re-creation. The seed must never resurrect
+        // a record a human permanently deleted, and it must never rewrite an
+        // archived record (archived rows are frozen).
+        const markers = await tx.deletionMarker.findMany({
+          select: { entityType: true, entityId: true, suppressionKey: true },
+        });
+        const suppressedIds = new Set(markers.map((m) => `${m.entityType}:${m.entityId}`));
+        const suppressedKeys = new Set(
+          markers.flatMap((m) => (m.suppressionKey === null ? [] : [m.suppressionKey])),
+        );
+        const isSuppressedId = (type: string, id: string) => suppressedIds.has(`${type}:${id}`);
+        const isSuppressedKey = (type: string, identity: string) => {
+          const key = suppressionKeyFor(type, identity);
+          return key !== null && suppressedKeys.has(key);
+        };
+
         // 1. Seed Canon Entries
         for (const item of SEED_CANON_ENTRIES) {
+          if (isSuppressedKey("CANON_ENTRY", item.key)) {
+            summary.canon.skipped++;
+            continue;
+          }
+
           const existing = await tx.canonEntry.findUnique({
             where: { key: item.key },
           });
+
+          if (existing && existing.archivedAt !== null) {
+            summary.canon.skipped++;
+            continue;
+          }
 
           if (!existing) {
             const created = await tx.canonEntry.create({
@@ -93,9 +120,19 @@ export async function seedCampaignData(): Promise<ServiceResult<SeedResultSummar
 
         // 2. Seed Websites
         for (const item of SEED_WEBSITES) {
+          if (isSuppressedKey("WEBSITE", item.domain)) {
+            summary.websites.skipped++;
+            continue;
+          }
+
           const existing = await tx.website.findUnique({
             where: { domain: item.domain },
           });
+
+          if (existing && existing.archivedAt !== null) {
+            summary.websites.skipped++;
+            continue;
+          }
 
           if (!existing) {
             const created = await tx.website.create({
@@ -157,9 +194,19 @@ export async function seedCampaignData(): Promise<ServiceResult<SeedResultSummar
 
         // 3. Seed Work Items
         for (const item of SEED_WORK_ITEMS) {
+          if (isSuppressedId("WORK_ITEM", item.id) || isSuppressedKey("WORK_ITEM", item.id)) {
+            summary.workItems.skipped++;
+            continue;
+          }
+
           const existing = await tx.workItem.findUnique({
             where: { id: item.id },
           });
+
+          if (existing && existing.archivedAt !== null) {
+            summary.workItems.skipped++;
+            continue;
+          }
 
           if (!existing) {
             const created = await tx.workItem.create({
@@ -224,11 +271,20 @@ export async function seedCampaignData(): Promise<ServiceResult<SeedResultSummar
         // (metadata, version, revisions, and representations): rerunning the
         // seed must never overwrite human-edited artwork metadata.
         for (const item of SEED_ASSETS) {
+          if (isSuppressedId("ASSET", item.id) || isSuppressedKey("ASSET", item.id)) {
+            summary.assets.skipped++;
+            continue;
+          }
+
           const existing = await tx.asset.findUnique({
             where: { id: item.id },
           });
 
           if (existing) {
+            if (existing.archivedAt !== null) {
+              summary.assets.skipped++;
+              continue;
+            }
             summary.assets.unchanged++;
             continue;
           }

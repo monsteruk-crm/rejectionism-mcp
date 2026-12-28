@@ -1,4 +1,5 @@
 import "server-only";
+import { acquireLifecycleGuard } from "./lifecycle";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
@@ -191,7 +192,7 @@ export async function resolveUploadTargetTx(
       select: {
         id: true,
         assetId: true,
-        asset: { select: { id: true, status: true, version: true } },
+        asset: { select: { id: true, status: true, version: true, archivedAt: true } },
       },
     });
     if (!revision) {
@@ -200,6 +201,7 @@ export async function resolveUploadTargetTx(
     if (targetAssetId !== null && targetAssetId !== revision.assetId) {
       throw new Error("TARGET_MISMATCH");
     }
+    if (revision.asset.archivedAt) throw new Error("ARCHIVED_TARGET");
     if (revision.asset.status === "SUPERSEDED") {
       throw new Error("SUPERSEDED_REJECTED");
     }
@@ -208,11 +210,12 @@ export async function resolveUploadTargetTx(
   } else if (targetAssetId !== null) {
     const asset = await tx.asset.findUnique({
       where: { id: targetAssetId },
-      select: { id: true, status: true, version: true },
+      select: { id: true, status: true, version: true, archivedAt: true },
     });
     if (!asset) {
       throw new Error("TARGET_NOT_FOUND");
     }
+    if (asset.archivedAt) throw new Error("ARCHIVED_TARGET");
     if (asset.status === "SUPERSEDED") {
       throw new Error("SUPERSEDED_REJECTED");
     }
@@ -258,6 +261,7 @@ export async function createUploadRequest(
 
     const created = await prisma.$transaction(
       async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const target = await resolveUploadTargetTx(tx, {
           targetAssetId: input.targetAssetId,
           targetRevisionId: input.targetRevisionId,
@@ -480,6 +484,7 @@ export async function revokeUploadRequest(
 
     const result = await prisma.$transaction(
       async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const locked = await lockUploadRequestById(tx, input.id);
         if (!locked || locked.purpose !== "CONTRIBUTOR") {
           throw new Error("NOT_FOUND");
@@ -551,6 +556,7 @@ export async function regenerateUploadRequest(
 
     const result = await prisma.$transaction(
       async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const locked = await lockUploadRequestById(tx, input.id);
         if (!locked || locked.purpose !== "CONTRIBUTOR") {
           throw new Error("NOT_FOUND");
@@ -640,6 +646,9 @@ export async function regenerateUploadRequest(
 
 export function mapUploadRequestError(error: unknown, requestId?: string): ServiceResult<never> {
   const message = error instanceof Error ? error.message : "";
+  if (message === "ARCHIVED_TARGET") {
+    return fail("LIFECYCLE_BLOCKED", "Restore the archived asset before uploading.");
+  }
 
   if (message === "NOT_FOUND" || message === "TARGET_NOT_FOUND") {
     return fail(

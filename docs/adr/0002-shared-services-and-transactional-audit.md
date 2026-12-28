@@ -34,6 +34,10 @@ Generic tag membership (`EntityTag`) and directed relationships (`EntityRelation
 
 CampaignMemory read access tracking (`accessCount`, `lastAccessedAt`) is updated by a best-effort, short-timeout parameterized raw UPDATE outside the read transaction; it does not increment `version`, change `updatedAt`, or write an `Activity` audit record. All semantic and metadata mutations of `CampaignMemory` remain fully subject to expected-version CAS and transactional audit logging (see ADR 0007).
 
+## Amendment (2026-12-27): Lifecycle Guard Ordering
+
+ADR 0008 adds a singleton `LifecycleGuard` row. Every ordinary write transaction now acquires `FOR SHARE` on that row as its first statement, and archive, restore and permanent deletion transactions acquire `FOR UPDATE` on the same row before re-reading protected state. Optimistic concurrency, transactional audit and expected-version semantics are unchanged; the guard only orders lifecycle transitions against ordinary writers so an archiving transaction cannot interleave with an edit it is meant to block. Permanent deletion keeps version-guarded deletes inside the same transaction and still writes one `Activity` row per removed record.
+
 ## Implementation References
 
 - `lib/campaign/work-items.ts`

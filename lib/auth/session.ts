@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { getConfiguredPassword } from "./config";
 
 /**
@@ -219,4 +219,20 @@ export function sessionCookieOptions(maxAgeSeconds: number = SESSION_TTL_SECONDS
     path: "/",
     maxAge: maxAgeSeconds,
   };
+}
+
+/**
+ * Stable per-session digest used to bind destructive confirmations to the
+ * authenticated session without ever storing the cookie or the password.
+ * The digest changes when the cookie is rotated or the password changes,
+ * which correctly invalidates outstanding destructive reviews.
+ */
+export function sessionDigestFor(cookieValue: string | undefined | null): string | null {
+  const verification = verifySessionToken(cookieValue);
+  if (!verification.valid || typeof cookieValue !== "string") {
+    return null;
+  }
+  return createHash("sha256")
+    .update(`campaignos:session-digest:v1:${cookieValue}`, "utf8")
+    .digest("hex");
 }

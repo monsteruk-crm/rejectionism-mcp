@@ -22,7 +22,7 @@ pnpm dev
 
 App will be available at `http://localhost:3000` (Admin at `http://localhost:3000/admin`, MCP at `http://localhost:3000/api/mcp`).
 
-Run `pnpm db:deploy` before `pnpm dev` whenever the checkout contains migrations your database has not applied — for example `20261227090000_asset_representation_vector_master`, which asset reads depend on.
+Run `pnpm db:deploy` before `pnpm dev` whenever the checkout contains migrations your database has not applied — for example `20261227090000_asset_representation_vector_master` (asset reads depend on it) or `20261227130000_lifecycle_archive_and_deletion` (every ordinary register read selects `archivedAt`, and lifecycle/deletion coordination needs `LifecycleGuard`, `DeletionOperation`, `DeletionObject`, `DeletionMarker` and `PasswordAttemptCounter`).
 
 ---
 

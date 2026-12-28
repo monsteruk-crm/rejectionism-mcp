@@ -345,6 +345,8 @@ async function loadCanonCandidates(
   if (orFilters.length === 0) {
     return { items: [], totalEligible: 0 };
   }
+  // Archived Canon never instructs an agent. Restoring it reinstates it.
+  whereBase.archivedAt = null;
   whereBase.OR = orFilters;
   const rows = await tx.canonEntry.findMany({
     where: whereBase,
@@ -432,7 +434,7 @@ async function loadWorkItemCandidates(
     return { items: [], totalEligible: 0 };
   }
   const rows = await tx.workItem.findMany({
-    where: { AND: [{ status: { not: "DONE" } }, { OR: orFilters }] },
+    where: { AND: [{ status: { not: "DONE" } }, { archivedAt: null }, { OR: orFilters }] },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
     take: 30,
   });
@@ -473,7 +475,7 @@ async function loadAssetCandidates(
     return { items: [], totalEligible: 0 };
   }
   const rows = await tx.asset.findMany({
-    where: { AND: [{ status: { not: "SUPERSEDED" } }, { OR: orFilters }] },
+    where: { AND: [{ status: { not: "SUPERSEDED" } }, { archivedAt: null }, { OR: orFilters }] },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
     take: 30,
   });

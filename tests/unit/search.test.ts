@@ -38,3 +38,18 @@ describe("Search Schemas & Helpers", () => {
     expect(escapeLikePattern("%_\\%_\\")).toBe("\\%\\_\\\\\\%\\_\\\\");
   });
 });
+
+describe("Search lifecycle scope", () => {
+  it("defaults to current and rejects unknown scopes", () => {
+    const parsed = SearchQuerySchema.parse({ query: "launch" });
+    expect(parsed.scope).toBe("current");
+    expect(SearchQuerySchema.safeParse({ query: "launch", scope: "archived" }).success).toBe(true);
+    expect(SearchQuerySchema.safeParse({ query: "launch", scope: "all" }).success).toBe(true);
+    expect(SearchQuerySchema.safeParse({ query: "launch", scope: "deleted" }).success).toBe(false);
+  });
+
+  it("offers CampaignMemory as a searchable type", () => {
+    const parsed = SearchQuerySchema.parse({ query: "launch", entityTypes: ["CAMPAIGN_MEMORY"] });
+    expect(parsed.entityTypes).toEqual(["CAMPAIGN_MEMORY"]);
+  });
+});

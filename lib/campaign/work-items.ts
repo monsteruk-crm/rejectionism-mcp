@@ -9,6 +9,8 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
+import { scopeFilter } from "./scope";
 import { Prisma } from "@/app/generated/prisma/client";
 
 export interface WorkItemDto {
@@ -21,6 +23,7 @@ export interface WorkItemDto {
   blockedReason: string | null;
   evidenceUrl: string | null;
   completionNote: string | null;
+  archivedAt: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -36,6 +39,7 @@ export function mapToDto(item: {
   blockedReason: string | null;
   evidenceUrl: string | null;
   completionNote: string | null;
+  archivedAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -50,6 +54,7 @@ export function mapToDto(item: {
     blockedReason: item.blockedReason,
     evidenceUrl: item.evidenceUrl,
     completionNote: item.completionNote,
+    archivedAt: item.archivedAt ? item.archivedAt.toISOString() : null,
     version: item.version,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -167,12 +172,17 @@ export async function updateWorkItem(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.workItem.findUnique({
         where: { id: input.id },
       });
 
       if (!existing) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (existing.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
       }
 
       if (existing.version !== input.expectedVersion) {
@@ -270,6 +280,9 @@ export async function updateWorkItem(
         `Version conflict on work item ${input.id}. Expected version ${input.expectedVersion}.`,
       );
     }
+    if (msg === "ARCHIVED_LOCKED") {
+      return fail("LIFECYCLE_BLOCKED", "This work item is archived. Restore it before editing.");
+    }
     if (msg.startsWith("VALIDATION:")) {
       return fail("VALIDATION_ERROR", msg.replace("VALIDATION:", ""));
     }
@@ -302,11 +315,12 @@ export async function listWorkItems(
     return handleServiceError(parsed.error);
   }
 
-  const { status, minPriority, dueBefore, search, limit, offset } = parsed.data;
+  const { status, minPriority, dueBefore, search, scope, limit, offset } = parsed.data;
 
   try {
     const prisma = getPrisma();
     const where: Prisma.WorkItemWhereInput = {};
+    where.archivedAt = scopeFilter(scope);
 
     if (status) {
       where.status = status;

@@ -1,6 +1,10 @@
 import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { AdminServiceError } from "../../_components/service-error";
+import { ArchivedBanner } from "../../_components/scope-tabs";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { DeletionPanel } from "../../_components/deletion-panel";
+import { archiveEntityAction, restoreEntityAction } from "../../lifecycle-actions";
 import { notFound } from "next/navigation";
 import { getContactById, getRelationships } from "@/lib/campaign";
 import { getPrisma } from "@/lib/prisma";
@@ -70,13 +74,44 @@ export default async function EditContactPage(props: { params: Promise<{ id: str
           <span className="border border-ink/40 bg-paper px-2 py-0.5 font-heading text-xs uppercase text-ink">
             Status: {contact.status}
           </span>
-          <span className="font-mono text-xs text-ink/70">Version {contact.version}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs text-ink/70">Version {contact.version}</span>
+            <LifecycleButton
+              action={contact.archivedAt === null ? archiveEntityAction : restoreEntityAction}
+              entityType="CONTACT"
+              id={contact.id}
+              expectedVersion={contact.version}
+              mode={contact.archivedAt === null ? "archive" : "restore"}
+              recordLabel={contact.name}
+              returnPath="/admin/contacts"
+              compact
+            />
+          </div>
         </div>
 
-        <EditContactForm contact={contact} />
+        {contact.archivedAt !== null ? (
+          <div className="space-y-4">
+            <ArchivedBanner recordLabel={contact.name} href="/admin/contacts" />
+            <p className="font-sans text-xs italic text-ink/70">
+              Editing, new links and new files are blocked while this record is archived. Restore it
+              above to edit again.
+            </p>
+          </div>
+        ) : (
+          <EditContactForm contact={contact} />
+        )}
       </div>
 
       {/* Entity Connections */}
+      <DeletionPanel
+        entityType="CONTACT"
+        id={contact.id}
+        expectedVersion={contact.version}
+        recordLabel={contact.name}
+        returnHref="/admin/contacts"
+        available={contact.archivedAt !== null}
+      />
+
       <EntityConnections
         entityType="CONTACT"
         entityId={contact.id}

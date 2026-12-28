@@ -146,3 +146,20 @@ fail on asset pages while every other route keeps working.
   `X-Content-Type-Options: nosniff`.
 - **No persistence**: no derivative rows, no new revision, no Activity entry,
   no provider upload. Manual uploads of permanent variants remain available.
+
+---
+
+## 7. Asset Lifecycle: Archive, Restore, and Permanent Deletion (ADR 0008)
+
+Updated: 2026-12-27.
+
+- **Archive** sets `Asset.archivedAt` (nullable) and increments `version` once. It is refused with `LIFECYCLE_BLOCKED` while a contributor upload link or an internal upload session targeting the asset or any of its revisions is `OPEN` and unexpired (`ASSET_UPLOAD_OPEN`). Archiving never reopens or extends a request.
+- **Archived assets are frozen.** New revisions, new or changed representations, primary/vector changes, tag attachment and new relationships all return `LIFECYCLE_BLOCKED`. Reads, private-file retrieval with an Admin session, unlink/untag and Activity stay available. `asset-backfill.ts` skips archived assets, and `prisma/seed.ts` skips archived or suppressed seed rows.
+- **Scope on reads.** `campaign_list_assets` and the Admin asset list accept `scope: "current" | "archived" | "all"` (default `current`), applied before counts, ordering and pagination. `campaign_get_asset` and `/admin/assets/<id>` remain readable for an archived asset.
+- **Permanent deletion is human-only.** Whole archived assets with no private files are eligible for review. A private file blocks the entire operation. MCP, public routes and upload tokens cannot authorize deletion.
+  - Review is read-only and server-derived. It lists each record and each file with role (`primary`, `vector`, `format`, `external`), byte size, private-object count and totals; external `EXTERNAL_URL` rows are shown but consume zero private bytes and never cause a provider call.
+  - Deletion is blocked when a representation lacks one `ATTACHED`, verified `UploadFile` whose recorded pathname matches the representation, when the private store is unconfigured, when two representations claim the same object or upload file, when a relation leaves the reviewed selection, when another asset's representation still references this asset through `legacyAssetId`, when a terminal request is still open, or when a surviving `ContentItem.publishedUrl` / `Website.deploymentUrl` / `Website.repositoryUrl` contains an exact representation ID of a file being removed.
+  - Terminal `UploadRequest` rows survive with `detachedTargetAssetId`, `detachedTargetRevisionId`, `detachedTargetAssetVersion` and `detachedAt` set while the live target triple is cleared together (see `UploadRequest_target_consistency_chk`). Receipts, status, expiry, token history and replacement chains are preserved, and a detached request is never a reusable link.
+  - A committed record deletion retains a deletion marker. Existing private cleanup claims stay pending because a pathname alone cannot prove identity.
+- **Selective removal of one representation inside a retained asset is not enabled in this build.** Replacement/downgrade rules (primary replacement from the same revision, vector-master clear, `APPROVED` → `NEEDS_WORK`) need their own reviewed implementation; the deletion planner returns an explicit blocker instead of guessing.
+- **Registry.** `/admin/deletions/<operationId>` (Admin session only) shows the committed operation, per-object cleanup state, safe error categories and a Retry action that refuses unresolved private claims. It never renders a private storage path. The generic `scripts/cleanup-upload-files.ts` excludes deletion-owned files in both candidate selection and the locked recheck, so it cannot race the deletion cleanup.

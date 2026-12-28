@@ -123,6 +123,19 @@ enum EntityRelationType {
   PART_OF
 }
 
+enum DeletionOperationState {
+  REVIEWED
+  CANCELLED
+  INVALIDATED
+  COMMITTED
+}
+
+enum DeletionObjectState {
+  PENDING
+  CLAIMED
+  VERIFIED
+}
+
 model WorkItem {
   id             String         @id @default(cuid())
   title          String
@@ -133,12 +146,14 @@ model WorkItem {
   blockedReason  String?
   evidenceUrl    String?
   completionNote String?
+  archivedAt     DateTime?
   version        Int            @default(1)
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
   @@index([status, priority])
   @@index([dueDate])
+  @@index([archivedAt, status, priority])
 }
 
 model CanonEntry {
@@ -147,11 +162,13 @@ model CanonEntry {
   value     String
   category  String
   notes     String?
+  archivedAt DateTime?
   version   Int      @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([category])
+  @@index([archivedAt, category])
 }
 
 model Decision {
@@ -178,6 +195,7 @@ model Asset {
   sourceFilename String?
   url            String?
   notes          String?
+  archivedAt     DateTime?
   version        Int         @default(1)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
@@ -188,6 +206,7 @@ model Asset {
 
   @@index([status])
   @@index([kind])
+  @@index([archivedAt, status])
 }
 
 model Website {
@@ -199,9 +218,12 @@ model Website {
   repositoryUrl String?
   deploymentUrl String?
   notes         String?
+  archivedAt    DateTime?
   version       Int           @default(1)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+
+  @@index([archivedAt, name])
 }
 
 model Contact {
@@ -212,9 +234,12 @@ model Contact {
   email        String?
   status       String   @default("PROSPECT")
   notes        String?
+  archivedAt   DateTime?
   version      Int      @default(1)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
+  @@index([archivedAt, name])
 }
 
 model ContentItem {
@@ -226,12 +251,14 @@ model ContentItem {
   scheduledFor DateTime?
   publishedUrl String?
   notes        String?
+  archivedAt   DateTime?
   version      Int           @default(1)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
   @@index([status])
   @@index([scheduledFor])
+  @@index([archivedAt, status])
 }
 
 model Activity {
@@ -311,6 +338,10 @@ model UploadRequest {
   submissionKey          String?              @db.Uuid
   submissionHash         String?              @db.Char(64)
   submissionReceipt      Json?
+  detachedTargetAssetId      String?
+  detachedTargetRevisionId   String?
+  detachedTargetAssetVersion Int?
+  detachedAt             DateTime?
   createdAt              DateTime             @default(now())
   submittedAt            DateTime?
   revokedAt              DateTime?
@@ -434,4 +465,101 @@ model CampaignMemory {
   @@index([contentHash])
   @@index([status, expiresAt])
   @@index([lastAccessedAt, id])
+}
+
+
+// -------------------------------------------------------------
+// Lifecycle and permanent deletion (ADR 0008)
+// -------------------------------------------------------------
+
+// Singleton row serialising lifecycle and deletion writes. Ordinary writers
+// take FOR SHARE; lifecycle batches, restore and deletion take FOR UPDATE as
+// the first statement of their transaction. Initialised by the accompanying
+// migration so callers never insert it themselves.
+model LifecycleGuard {
+  id        String   @id @default("global")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// A reviewed, short-lived permanent-deletion intent. `request` stores only
+// typed IDs, versions and role choices; `confirmationDigest` binds the verified
+// session, operation and reviewed snapshot. No credentials, raw tokens or
+// descriptive payloads are stored here.
+model DeletionOperation {
+  id                 String                 @id @default(cuid())
+  sessionDigest      String                 @db.Char(64)
+  confirmationDigest String                 @unique @db.Char(64)
+  expiresAt          DateTime
+  request            Json
+  snapshotDigest     String                 @db.Char(64)
+  state              DeletionOperationState @default(REVIEWED)
+  result             Json?
+  committedAt        DateTime?
+  cancelledAt        DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  objects DeletionObject[]
+
+  @@index([state, expiresAt])
+  @@index([createdAt])
+}
+
+// One durable pending private-object removal per owned object. Asset and
+// representation IDs are record-only historical references with no cascading
+// foreign key, so a permanently deleted parent cannot erase cleanup intent.
+model DeletionObject {
+  id                String              @id @default(cuid())
+  operationId       String
+  uploadFileId      String              @unique
+  representationId  String?
+  assetId           String?
+  storeIdentity     String
+  blobPathname      String
+  expectedByteSize  BigInt?
+  identityEvidence  Json?
+  state             DeletionObjectState @default(PENDING)
+  leaseToken        String?
+  leaseExpiresAt    DateTime?
+  attempts          Int                 @default(0)
+  errorCategory     String?
+  verifiedMissingAt DateTime?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  operation DeletionOperation @relation(fields: [operationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([storeIdentity, blobPathname])
+  @@index([state, leaseExpiresAt])
+  @@index([operationId, state])
+}
+
+// Minimal historical marker for a deleted campaign record. `suppressionKey`
+// is a stable digest of a seed identity (WorkItem/Asset ID, Canon key or
+// Website domain) so seed, backfill and recovery cannot silently recreate a
+// deliberately deleted fixture.
+model DeletionMarker {
+  id              String     @id @default(cuid())
+  entityType      EntityType
+  entityId        String
+  suppressionKey  String?    @unique
+  operationId     String?
+  createdAt       DateTime   @default(now())
+
+  @@unique([entityType, entityId])
+  @@index([operationId])
+}
+
+// Durable password-attempt limiter shared across sessions and fresh reviews.
+// Failures are recorded independently of the deletion transaction so a
+// rollback cannot erase an attempt.
+model PasswordAttemptCounter {
+  id                  String   @id @default("global")
+  sessionDigest       String?  @db.Char(64)
+  windowStartedAt     DateTime @default(now())
+  sessionFailureCount Int      @default(0)
+  overallFailureCount Int      @default(0)
+  lockedUntil         DateTime?
+  updatedAt           DateTime @updatedAt
 }

@@ -5,6 +5,9 @@ import { getMemory } from "@/lib/campaign/memories";
 import { MemoryForm } from "../_components/memory-form";
 import { DependencyForms } from "../_components/dependency-forms";
 import { MemoryActivitySection } from "../_components/memory-activity-section";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { DeletionPanel } from "../../_components/deletion-panel";
+import { restoreMemoryAction } from "../../lifecycle-actions";
 
 const CATEGORY_OPTIONS = [
   "PREFERENCE",
@@ -80,6 +83,26 @@ export default async function AdminMemoryDetailPage({ params, searchParams }: Pa
         <Stat label="Updated" value={detail.memory.updatedAt} />
       </div>
 
+      {detail.memory.status === "ARCHIVED" ? (
+        <section className="mb-6 rounded-md border border-amber-300 bg-amber-50 p-4">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-amber-800">
+            Restore archived memory
+          </h2>
+          <p className="mb-3 text-sm text-amber-800">
+            Restoring returns this record to ACTIVE only if it has no successor, has not expired and
+            no ACTIVE memory already owns the same content. Key, lineage and expiry are preserved.
+          </p>
+          <LifecycleButton
+            action={restoreMemoryAction}
+            entityType="CAMPAIGN_MEMORY"
+            id={detail.memory.id}
+            expectedVersion={detail.memory.version}
+            mode="restore"
+            recordLabel={detail.memory.title}
+          />
+        </section>
+      ) : null}
+
       {outcome ? (
         <p className="mb-4 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-700">
           Last action outcome: <code>{outcome}</code>
@@ -114,6 +137,16 @@ export default async function AdminMemoryDetailPage({ params, searchParams }: Pa
           records; use the supersession form below to create a new active replacement.
         </p>
       )}
+
+      <DeletionPanel
+        entityType="CAMPAIGN_MEMORY"
+        id={detail.memory.id}
+        expectedVersion={detail.memory.version}
+        recordLabel={detail.memory.title}
+        returnHref="/admin/memory"
+        available={detail.memory.status === "ARCHIVED"}
+        unavailableReason="Permanent deletion is only available for ARCHIVED memory with no predecessor or successor. Archive this memory first."
+      />
 
       <DependencyForms memory={detail.memory} categoryOptions={CATEGORY_OPTIONS} />
 

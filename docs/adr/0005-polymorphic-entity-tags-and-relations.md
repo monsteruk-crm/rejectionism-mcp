@@ -37,6 +37,10 @@ The polymorphic endpoints (`entityType` + `entityId` strings) cannot carry datab
 
 Constraint 8 on `EntityTag` and `EntityRelation` was replaced in migration `20260910100100_campaign_memory` to permit `CAMPAIGN_MEMORY` as an eighth generic domain target alongside the original seven. Directed set semantics, self-relation prohibition, and immutable relation notes are preserved (see ADR 0007).
 
+## Amendment (2026-12-27): Lifecycle Interaction with Tags and Relations
+
+ADR 0008 narrows two earlier statements. Relations and tag memberships remain set operations with no `expectedVersion` bump, but linking to or attaching a tag on an archived ordinary record is now rejected with `LIFECYCLE_BLOCKED` (`assertRefEditableTx`), while unlinking and untagging stay allowed. Permanent deletion removes only edges whose **both** endpoints are in the reviewed selection and the selected records' own memberships; any edge leaving the selection blocks the whole review. `Tag` definitions are never deleted, and `Activity` rows that reference a removed ID are retained without a foreign key.
+
 ## Implementation References
 
 - `prisma/schema.prisma` (`Tag`, `EntityTag`, `EntityRelation`)

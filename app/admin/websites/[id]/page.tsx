@@ -1,6 +1,10 @@
 import { requireAdminPage } from "@/lib/auth/boundaries";
 import Link from "next/link";
 import { AdminServiceError } from "../../_components/service-error";
+import { ArchivedBanner } from "../../_components/scope-tabs";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { DeletionPanel } from "../../_components/deletion-panel";
+import { archiveEntityAction, restoreEntityAction } from "../../lifecycle-actions";
 import { notFound } from "next/navigation";
 import { getWebsiteById, getRelationships } from "@/lib/campaign";
 import { getPrisma } from "@/lib/prisma";
@@ -69,13 +73,44 @@ export default async function EditWebsitePage(props: { params: Promise<{ id: str
       <div className="border-2 border-ink bg-paper p-6 shadow-[4px_4px_0px_0px_rgba(13,13,13,1)]">
         <div className="mb-6 flex items-center justify-between border-b border-ink/20 pb-3">
           <StatusBadge status={site.status} />
-          <span className="font-mono text-xs text-ink/70">Version {site.version}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs text-ink/70">Version {site.version}</span>
+            <LifecycleButton
+              action={site.archivedAt === null ? archiveEntityAction : restoreEntityAction}
+              entityType="WEBSITE"
+              id={site.id}
+              expectedVersion={site.version}
+              mode={site.archivedAt === null ? "archive" : "restore"}
+              recordLabel={site.domain}
+              returnPath="/admin/websites"
+              compact
+            />
+          </div>
         </div>
 
-        <EditWebsiteForm website={site} />
+        {site.archivedAt !== null ? (
+          <div className="space-y-4">
+            <ArchivedBanner recordLabel={site.domain} href="/admin/websites" />
+            <p className="font-sans text-xs italic text-ink/70">
+              Editing, new links and new files are blocked while this record is archived. Restore it
+              above to edit again.
+            </p>
+          </div>
+        ) : (
+          <EditWebsiteForm website={site} />
+        )}
       </div>
 
       {/* Entity Connections */}
+      <DeletionPanel
+        entityType="WEBSITE"
+        id={site.id}
+        expectedVersion={site.version}
+        recordLabel={site.domain}
+        returnHref="/admin/websites"
+        available={site.archivedAt !== null}
+      />
+
       <EntityConnections
         entityType="WEBSITE"
         entityId={site.id}

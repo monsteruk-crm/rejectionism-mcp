@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard, assertRefEditableTx } from "./lifecycle";
 import {
   entityHref,
   findEntityTitleTx,
@@ -96,6 +97,7 @@ export async function linkEntities(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const fromTitle = await findEntityTitleTx(tx, input.from.entityType, input.from.entityId);
         if (fromTitle === null) {
           throw new Error("NOT_FOUND_FROM");
@@ -104,6 +106,8 @@ export async function linkEntities(
         if (toTitle === null) {
           throw new Error("NOT_FOUND_TO");
         }
+        await assertRefEditableTx(tx, input.from.entityType, input.from.entityId);
+        await assertRefEditableTx(tx, input.to.entityType, input.to.entityId);
 
         const existing = await tx.entityRelation.findUnique({
           where: {

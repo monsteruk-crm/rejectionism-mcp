@@ -8,6 +8,8 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
+import { rowInScope, scopeFilter } from "./scope";
 import { Prisma } from "@/app/generated/prisma/client";
 
 export interface CanonEntryDto {
@@ -16,6 +18,8 @@ export interface CanonEntryDto {
   value: string;
   category: string;
   notes: string | null;
+  archivedAt: string | null;
+  authoritative: boolean;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -27,6 +31,7 @@ export function mapCanonToDto(item: {
   value: string;
   category: string;
   notes: string | null;
+  archivedAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -37,6 +42,8 @@ export function mapCanonToDto(item: {
     value: item.value,
     category: item.category,
     notes: item.notes,
+    archivedAt: item.archivedAt ? item.archivedAt.toISOString() : null,
+    authoritative: item.archivedAt === null,
     version: item.version,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -57,12 +64,16 @@ export async function createCanonEntry(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.canonEntry.findUnique({
         where: { key: input.key },
+        select: { id: true, archivedAt: true },
       });
 
       if (existing) {
-        throw new Error("ALREADY_EXISTS");
+        throw new Error(
+          `ALREADY_EXISTS:${existing.id}:${existing.archivedAt ? "archived" : "current"}`,
+        );
       }
 
       const created = await tx.canonEntry.create({
@@ -95,8 +106,18 @@ export async function createCanonEntry(
     return ok(mapCanonToDto(result));
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
-    if (msg === "ALREADY_EXISTS") {
-      return fail("ALREADY_EXISTS", `Canon entry with key "${input.key}" already exists.`);
+    if (msg.startsWith("ALREADY_EXISTS")) {
+      const [, existingId, lifecycle] = msg.split(":");
+      if (lifecycle === "archived") {
+        return fail(
+          "ALREADY_EXISTS",
+          `An archived canon entry with key "${input.key}" already exists (ID ${existingId}). Open /admin/canon/${existingId} and restore it instead of creating a duplicate.`,
+        );
+      }
+      return fail(
+        "ALREADY_EXISTS",
+        `Canon entry with key "${input.key}" already exists${existingId ? ` (ID ${existingId})` : ""}.`,
+      );
     }
     return handleServiceError(error);
   }
@@ -116,12 +137,17 @@ export async function updateCanonEntry(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.canonEntry.findUnique({
         where: { id: input.id },
       });
 
       if (!existing) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (existing.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
       }
 
       if (existing.version !== input.expectedVersion) {
@@ -181,6 +207,9 @@ export async function updateCanonEntry(
         `Version conflict on canon entry ${input.id}. Expected version ${input.expectedVersion}.`,
       );
     }
+    if (msg === "ARCHIVED_LOCKED") {
+      return fail("LIFECYCLE_BLOCKED", "This canon entry is archived. Restore it before editing.");
+    }
     return handleServiceError(error);
   }
 }
@@ -215,7 +244,7 @@ export async function getCanon(
     return handleServiceError(parsed.error);
   }
 
-  const { key, category, limit, offset } = parsed.data;
+  const { key, category, scope, limit, offset } = parsed.data;
 
   try {
     const prisma = getPrisma();
@@ -229,13 +258,24 @@ export async function getCanon(
         return fail("NOT_FOUND", `Canon entry with key "${key}" not found.`);
       }
 
+      // Default key queries never treat archived Canon as authoritative.
+      if (!rowInScope(entry.archivedAt, scope)) {
+        return fail(
+          "NOT_FOUND",
+          `Canon entry with key "${key}" is archived and excluded from current scope. Pass scope "archived" or "all", or open /admin/canon/${entry.id} to restore it.`,
+        );
+      }
+
       return ok({
         mode: "single",
         entry: mapCanonToDto(entry),
       });
     }
 
-    const where: Prisma.CanonEntryWhereInput = category ? { category } : {};
+    const where: Prisma.CanonEntryWhereInput = {
+      ...(category ? { category } : {}),
+    };
+    where.archivedAt = scopeFilter(scope);
 
     const [items, total] = await Promise.all([
       prisma.canonEntry.findMany({

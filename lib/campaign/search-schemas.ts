@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TagSlugSchema, CampaignEntityTypeSchema, type CampaignEntityType } from "./tag-schemas";
+import { ScopeSchema } from "./schemas";
 import { CAMPAIGN_ENTITY_TYPES } from "./tag-schemas";
 
 /**
@@ -29,6 +30,7 @@ export const SearchQuerySchema = z
       .max(10)
       .optional()
       .transform((val) => (val ? ([...new Set(val)] as string[]) : undefined)),
+    scope: ScopeSchema,
     limit: z.coerce.number().int().min(1).max(100).default(20),
     offset: z.coerce.number().int().min(0).max(10000).default(0),
   })
@@ -45,6 +47,12 @@ export interface SearchResultDto {
   tags: string[];
   updatedAt: string;
   href: string;
+  /** Nullable ISO archive timestamp; null means current. */
+  archivedAt: string | null;
+  /** Optimistic-concurrency version for actionable rows, or null. */
+  version: number | null;
+  /** Human label for non-current rows (ARCHIVED / SUPERSEDED / EXPIRED). */
+  lifecycleLabel: string | null;
 }
 
 export interface SearchOutputDto {

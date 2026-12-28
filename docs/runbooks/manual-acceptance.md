@@ -176,8 +176,8 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
 
 Two different checks are involved and must be reported separately:
 
-- **Discovery** — `tools/list` returns the complete inventory. The contract inventory is **56 tools** (2 diagnostics + 54 `campaign_*`, including the 8 memory tools and `campaign_set_asset_vector_master`). Each entry needs an input schema, an output schema, and boolean annotations.
-- **Invocations** — the smoke client executes a selected set of read families plus detail reads for any list that returned an ID. It never invokes all 56 tools.
+- **Discovery** — `tools/list` returns the complete inventory. The contract inventory is **59 tools** (2 diagnostics + 57 `campaign_*`, including the 8 memory tools, the 3 lifecycle tools and `campaign_set_asset_vector_master`). Each entry needs an input schema, an output schema, and boolean annotations.
+- **Invocations** — the smoke client executes a selected set of read families plus detail reads for any list that returned an ID. It never invokes all 59 tools.
 
 ### Option A: Testing with `scripts/test-client.mjs`
 
@@ -213,7 +213,7 @@ Discovery is not invocation. `campaign_set_asset_vector_master` is a mutation an
    - In the MCP Inspector UI, add header: `Authorization: Bearer <CAMPAIGNOS_PASSWORD>`.
 3. **Verify Tool Inventory**:
    - Click **List Tools**.
-   - Verify discovery returns all 56 tools matching [the MCP tools contract](../contracts/mcp-tools.md). Discovery is not an invocation: only the tools whose arguments you actually supply are executed.
+   - Verify discovery returns all 59 tools matching [the MCP tools contract](../contracts/mcp-tools.md). Discovery is not an invocation: only the tools whose arguments you actually supply are executed.
 4. **Execute Sample Tool Calls**:
    - `campaign_list_work_items` with `{}` -> returns structured list of items and total count.
    - `campaign_search` with `{"query": "Rejectionism"}` -> returns structured search results.
@@ -396,12 +396,30 @@ Execute the following sequential scenario using disposable test fixtures:
 
 ---
 
-## 7. Summary Checklist for Release Verification
+## 7. Archive, Restore and Permanent Deletion (ADR 0008)
+
+Prerequisites: a schema-compatible target that has migration `20261227130000_lifecycle_archive_and_deletion` applied, `CAMPAIGNOS_BASE_URL` matching the browser origin, and **fresh synthetic fixtures created for this run**. Record every created ID and version. Never select existing campaign records for deletion. Use file-free fixtures for success cases. Private files must block confirmation and retries must leave pending objects untouched. Provider removal checks below are deferred.
+
+1. **Archive gate.** Open a fixture detail page. Verify Archive is present and separate from Save. Archive it and confirm the record disappears from the default (Current) list, the row is marked in Archived, and its detail page shows the archived banner with editing disabled. Verify `Activity` gained exactly one `ARCHIVED` row and `version` increased by exactly one. Repeat Archive at the same version and confirm "nothing changed" with no new Activity.
+2. **Blocked writes.** Attempt an edit, a new relationship, a new tag and (for assets) a new revision or representation on the archived record. Each must fail with an archived/locked message; unlinking and untagging must still work.
+3. **Reserved identity.** Create a Canon entry with a fresh key, archive it, then try to create the same key again. Verify `ALREADY_EXISTS` naming the archived record and linking to its detail page; verify the default `campaign_get_canon` key lookup returns `NOT_FOUND` and `scope: "archived"` returns the entry labelled non-authoritative.
+4. **Restore.** Restore from the detail page and from the Archived list row. Verify the record returns to Current with the **returned** version, the value/status/keys/links/files are unchanged, and exactly one `RESTORED` Activity row exists.
+5. **Bulk selection.** Select records across two pages of the same list; verify the sticky bar counts by type, the selection survives pagination, and changing the query, filter, register or scope clears it. Remove one target and verify the count drops. Submit a batch containing one stale row and verify the whole batch is refused with per-item reasons and nothing changed.
+6. **Deletion review.** On an archived fixture, open the danger section and start a review. Verify the review lists the record, its files with roles and byte sizes, internal relationships, tag membership count, retained refs and the five-minute expiry; verify Cancel is focused. Confirm that no traversal happened: the record still exists, no cleanup run started, and no provider object changed.
+7. **Confirmation negatives.** Check each in turn — wrong phrase, wrong case, wrong password, unchecked agreement, a review opened in a second tab with a stale selection, a review older than five minutes, and a review from a different session. Each must refuse and leave the record intact. After five failed passwords verify the rate-limit message and that waiting is required.
+8. **Successful deletion.** Confirm with the exact phrase and password. Verify: the record is gone from the register and by ID; `Activity` retains the `PERMANENTLY_DELETED` row; siblings, retained tags and neighbouring records are untouched; old file/derivative URLs return 404/403; the result page reports removed records and pending cleanup; Retry is safe to press twice.
+9. **Cross-channel parity.** Archive through MCP `campaign_archive_entity` and read back through Admin and the legacy `/mcp` path. Restore through Admin and verify through both MCP paths. Confirm no MCP tool can preview, confirm, retry or perform deletion.
+10. **Scope and context.** Before/after counts on the dashboard for the same filters; global search in all three scopes for all eight types; confirm archived Canon no longer influences context or authority warnings, and that restoring it brings it back.
+
+---
+
+## 8. Summary Checklist for Release Verification
 
 - [ ] `pnpm db:validate` — Prisma schema is valid.
 - [ ] `pnpm type-check` — Strict TypeScript compilation passes with 0 errors.
 - [ ] `pnpm test` — All unit tests pass.
 - [ ] `pnpm test:integration` — Integration tests pass against disposable PostgreSQL (`TEST_MCP_PRISMA_DATABASE_URL`).
-- [ ] `pnpm test:client -- http://localhost:3000 --path=/api/mcp` and `... --path=/mcp` — discovery returns 56 tools on each path and the selected read/detail invocations pass (SKIPs recorded separately).
+- [ ] `pnpm test:client -- http://localhost:3000 --path=/api/mcp` and `... --path=/mcp` — discovery returns 59 tools on each path and the selected read/detail invocations pass (SKIPs recorded separately).
 - [ ] Browser Acceptance Scenarios 1–7, the A1–A6 asset format script, and the End-to-End Walkthrough complete without errors.
+- [ ] Archive/Restore and the human-only deletion flow in section 7 complete on fresh synthetic fixtures only, with recorded IDs, versions, before/after counts, retained Activity and cleanup outcomes.
 - [ ] `git --no-pager diff --check` — No merge markers, trailing whitespace, or uncommitted secrets.

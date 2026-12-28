@@ -8,6 +8,8 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
+import { scopeFilter } from "./scope";
 import { Prisma } from "@/app/generated/prisma/client";
 
 export interface ContactDto {
@@ -18,6 +20,7 @@ export interface ContactDto {
   email?: string | null;
   status: string;
   notes?: string | null;
+  archivedAt: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -29,6 +32,7 @@ export interface ContactSummaryDto {
   organization: string | null;
   role: string | null;
   status: string;
+  archivedAt: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -48,6 +52,7 @@ export function mapContactToDto(
     email: string | null;
     status: string;
     notes: string | null;
+    archivedAt: Date | null;
     version: number;
     createdAt: Date;
     updatedAt: Date;
@@ -60,6 +65,7 @@ export function mapContactToDto(
     organization: item.organization,
     role: item.role,
     status: item.status,
+    archivedAt: item.archivedAt ? item.archivedAt.toISOString() : null,
     version: item.version,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -139,12 +145,17 @@ export async function updateContact(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.contact.findUnique({
         where: { id: input.id },
       });
 
       if (!existing) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (existing.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
       }
 
       if (existing.version !== input.expectedVersion) {
@@ -207,6 +218,9 @@ export async function updateContact(
         `Version conflict on contact ${input.id}. Expected version ${input.expectedVersion}.`,
       );
     }
+    if (msg === "ARCHIVED_LOCKED") {
+      return fail("LIFECYCLE_BLOCKED", "This contact is archived. Restore it before editing.");
+    }
     return handleServiceError(error);
   }
 }
@@ -239,17 +253,19 @@ export async function listContacts(
     return handleServiceError(parsed.error);
   }
 
-  const { includePrivateFields, limit, offset } = parsed.data;
+  const { includePrivateFields, scope, limit, offset } = parsed.data;
 
   try {
     const prisma = getPrisma();
+    const where: Prisma.ContactWhereInput = { archivedAt: scopeFilter(scope) };
     const [items, total] = await Promise.all([
       prisma.contact.findMany({
+        where,
         orderBy: [{ name: "asc" }, { id: "asc" }],
         take: limit,
         skip: offset,
       }),
-      prisma.contact.count(),
+      prisma.contact.count({ where }),
     ]);
 
     return ok({

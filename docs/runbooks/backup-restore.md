@@ -55,6 +55,22 @@ Export an inventory of active Blob objects associated with visual asset represen
 tsx --conditions=react-server scripts/cleanup-upload-files.ts --dry-run
 ```
 
+This dry run is **not** a complete manifest and must not be read as one. Classify
+objects separately:
+
+| Class             | How to identify                                                                | Meaning                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Live              | `AssetRepresentation` with `storageType = BLOB` and an `ATTACHED` `UploadFile` | Must be kept and backed up                                                                                                |
+| Deletion pending  | `DeletionObject` in `PENDING` or `CLAIMED`                                     | Recorded deletion whose provider removal is not yet verified; retain the row and inspect `/admin/deletions/<operationId>` |
+| Deletion verified | `DeletionObject` in `VERIFIED`                                                 | Confirmed absent in the recorded store identity                                                                           |
+| Abandoned upload  | unreferenced `UploadFile` aged past retention                                  | Eligible for the cleanup CLI after `--confirm-target`                                                                     |
+
+A PostgreSQL restore does not restore deleted Blob objects, and restoring a dump
+that predates a committed deletion can reintroduce rows whose files are already
+gone. Reconcile before reopening writes: run the readiness probe, compare
+`DeletionOperation`/`DeletionObject` rows with the store, re-attach or re-create
+any missing file, and only then resume uploads or cleanup.
+
 ---
 
 ## 3. Disaster Recovery / Restore Procedure

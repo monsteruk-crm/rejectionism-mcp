@@ -18,16 +18,16 @@ async function main() {
   const { canon, websites, workItems, assets } = result.data;
   console.log("Seed completed successfully:");
   console.log(
-    `  - Canon entries: ${canon.created} created, ${canon.updated} updated, ${canon.unchanged} unchanged`,
+    `  - Canon entries: ${canon.created} created, ${canon.updated} updated, ${canon.unchanged} unchanged, ${canon.skipped} skipped (suppressed/archived)`,
   );
   console.log(
-    `  - Websites:      ${websites.created} created, ${websites.updated} updated, ${websites.unchanged} unchanged`,
+    `  - Websites:      ${websites.created} created, ${websites.updated} updated, ${websites.unchanged} unchanged, ${websites.skipped} skipped (suppressed/archived)`,
   );
   console.log(
-    `  - Work items:    ${workItems.created} created, ${workItems.updated} updated, ${workItems.unchanged} unchanged`,
+    `  - Work items:    ${workItems.created} created, ${workItems.updated} updated, ${workItems.unchanged} unchanged, ${workItems.skipped} skipped (suppressed/archived)`,
   );
   console.log(
-    `  - Assets:        ${assets.created} created, ${assets.updated} updated, ${assets.unchanged} unchanged`,
+    `  - Assets:        ${assets.created} created, ${assets.updated} updated, ${assets.unchanged} unchanged, ${assets.skipped} skipped (suppressed/archived)`,
   );
 }
 

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import type { AssetListDto } from "@/lib/campaign";
 import { StatusBadge } from "../../_components/badge";
+import { RowSelect } from "../../_components/selection";
+import { LifecycleButton } from "../../_components/lifecycle-button";
+import { archiveEntityAction, restoreEntityAction } from "../../lifecycle-actions";
 
 function formatBytes(bytes: number | null): string {
   if (bytes === null || bytes === undefined) return "";
@@ -140,10 +143,28 @@ export function AssetCard({ asset }: { asset: AssetListDto }) {
       </div>
 
       {/* Footer Action */}
-      <div className="mt-4 border-t border-ink/20 pt-3">
+      <div className="mt-4 flex items-center gap-2 border-t border-ink/20 pt-3">
+        <RowSelect
+          target={{
+            entityType: "ASSET",
+            id: asset.id,
+            version: asset.version,
+            label: asset.name,
+            archived: asset.archivedAt !== null,
+          }}
+        />
+        <LifecycleButton
+          action={asset.archivedAt === null ? archiveEntityAction : restoreEntityAction}
+          entityType="ASSET"
+          id={asset.id}
+          expectedVersion={asset.version}
+          mode={asset.archivedAt === null ? "archive" : "restore"}
+          recordLabel={asset.name}
+          compact
+        />
         <Link
           href={`/admin/assets/${asset.id}`}
-          className="block w-full border border-ink bg-cream py-1.5 text-center font-heading text-xs font-bold uppercase tracking-wider text-ink hover:bg-ink hover:text-cream"
+          className="flex-1 border border-ink bg-cream py-1.5 text-center font-heading text-xs font-bold uppercase tracking-wider text-ink hover:bg-ink hover:text-cream"
         >
           View Details &rarr;
         </Link>

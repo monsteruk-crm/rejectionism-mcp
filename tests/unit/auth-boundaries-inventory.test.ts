@@ -72,20 +72,22 @@ describe("admin Server Action boundaries", () => {
     expect(names).toContain("app/admin/entity-actions.ts");
   });
 
-  it("guards every exported action with requireAdminAction before work begins", () => {
+  it("guards every exported action before work begins", () => {
     const problems: string[] = [];
 
     for (const file of actionFiles) {
       const source = readFileSync(file, "utf8");
       const exported = source.match(/export async function/g)?.length ?? 0;
-      const guards = source.match(/await requireAdminAction\(\)/g)?.length ?? 0;
+      const guards =
+        (source.match(/await requireAdminAction\(\)/g)?.length ?? 0) +
+        (source.match(/await requireDestructiveAdminAction\(\)/g)?.length ?? 0);
       if (guards < exported) {
         problems.push(`${relative(file)}: ${exported} exported actions, ${guards} guards`);
       }
 
       // The first guard in each module must precede its first non-guard await
       // that touches params, cookies, headers, or form data.
-      const firstGuard = source.indexOf("await requireAdminAction()");
+      const firstGuard = source.match(/await require(?:Destructive)?AdminAction\(\)/)?.index ?? -1;
       const riskyAwait = source.indexOf("await extractWhitelistedFormFields");
       if (firstGuard === -1 || (riskyAwait !== -1 && riskyAwait < firstGuard)) {
         problems.push(`${relative(file)}: guard does not precede input parsing`);
@@ -126,5 +128,24 @@ describe("retired runtime test mode", () => {
     for (const file of retired) {
       expect(() => statSync(file), `${relative(file)} should be deleted`).toThrow();
     }
+  });
+});
+
+describe("permanent-deletion boundary", () => {
+  it("guards every deletion action with the stricter destructive guard", () => {
+    const source = readFileSync(path.join(adminRoot, "deletion-actions.ts"), "utf8");
+    const exported = source.match(/export async function/g)?.length ?? 0;
+    const guards = source.match(/await requireDestructiveAdminAction\(\)/g)?.length ?? 0;
+
+    expect(exported).toBeGreaterThan(0);
+    expect(guards).toBe(exported);
+  });
+
+  it("exposes no deletion tool through the MCP tool registry", () => {
+    const source = readFileSync(path.join(repoRoot, "lib/mcp/campaign-tools.ts"), "utf8");
+    const toolNames = [...source.matchAll(/server\.registerTool\(\s*"([^"]+)"/g)].map((m) => m[1]);
+
+    expect(toolNames.length).toBeGreaterThan(0);
+    expect(toolNames.filter((name) => /delet|purge|destroy|hard-?delete/i.test(name))).toEqual([]);
   });
 });

@@ -10,6 +10,8 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
+import { acquireLifecycleGuard } from "./lifecycle";
+import { scopeFilter } from "./scope";
 import { isExternalHttpUrl } from "./external-url";
 import { getTrustedOrigin } from "../auth/origin";
 import { createRevisionTx } from "./asset-revisions";
@@ -46,6 +48,7 @@ export interface AssetDto {
   sourceFilename: string | null;
   url: string | null;
   notes: string | null;
+  archivedAt: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -59,6 +62,7 @@ export function mapAssetToDto(item: {
   sourceFilename: string | null;
   url: string | null;
   notes: string | null;
+  archivedAt: Date | null;
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -71,6 +75,7 @@ export function mapAssetToDto(item: {
     sourceFilename: item.sourceFilename,
     url: item.url,
     notes: item.notes,
+    archivedAt: item.archivedAt ? item.archivedAt.toISOString() : null,
     version: item.version,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
@@ -181,12 +186,17 @@ export async function updateAsset(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      await acquireLifecycleGuard(tx, "share");
       const existing = await tx.asset.findUnique({
         where: { id: input.id },
       });
 
       if (!existing) {
         throw new Error("NOT_FOUND");
+      }
+
+      if (existing.archivedAt !== null) {
+        throw new Error("ARCHIVED_LOCKED");
       }
 
       if (existing.version !== input.expectedVersion) {
@@ -325,6 +335,9 @@ export async function updateAsset(
         "VERSION_CONFLICT",
         `Version conflict on asset ${input.id}. Expected version ${input.expectedVersion}.`,
       );
+    }
+    if (msg === "ARCHIVED_LOCKED") {
+      return fail("LIFECYCLE_BLOCKED", "This asset is archived. Restore it before editing.");
     }
     if (msg === "SUPERSEDED_REJECTED") {
       return fail(
@@ -587,13 +600,14 @@ export async function listAssets(
     return handleServiceError(parsed.error);
   }
 
-  const { status, kind, search, storageType, tags, missingVectorMaster, limit, offset } =
+  const { status, kind, search, storageType, tags, missingVectorMaster, scope, limit, offset } =
     parsed.data;
 
   try {
     const prisma = getPrisma();
     const trustedOrigin = getTrustedOrigin();
     const where: Prisma.AssetWhereInput = {};
+    where.archivedAt = scopeFilter(scope);
 
     if (status) {
       where.status = status;

@@ -24,6 +24,7 @@ export const WorkItemDtoSchema = z.object({
   blockedReason: z.string().nullable(),
   evidenceUrl: z.string().nullable(),
   completionNote: z.string().nullable(),
+  archivedAt: z.string().nullable(),
   version: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -43,6 +44,8 @@ export const CanonEntryDtoSchema = z.object({
   value: z.string(),
   category: z.string(),
   notes: z.string().nullable(),
+  archivedAt: z.string().nullable(),
+  authoritative: z.boolean(),
   version: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -207,6 +210,7 @@ export const AssetDetailDtoSchema = z.object({
   sourceFilename: z.string().nullable(),
   url: z.string().nullable(),
   notes: z.string().nullable(),
+  archivedAt: z.string().nullable(),
   version: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -229,6 +233,7 @@ export const AssetListDtoSchema = z.object({
   sourceFilename: z.string().nullable(),
   url: z.string().nullable(),
   notes: z.string().nullable(),
+  archivedAt: z.string().nullable(),
   version: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -348,6 +353,7 @@ export const WebsiteDtoSchema = z.object({
   repositoryUrl: z.string().nullable(),
   deploymentUrl: z.string().nullable(),
   notes: z.string().nullable(),
+  archivedAt: z.string().nullable(),
   version: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -367,6 +373,7 @@ export const ContentItemDtoSchema = z.object({
   scheduledFor: z.string().nullable(),
   publishedUrl: z.string().nullable(),
   notes: z.string().nullable(),
+  archivedAt: z.string().nullable(),
   version: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -385,6 +392,7 @@ export const ContactDtoSchema = z.object({
   email: z.string().nullable().optional(),
   status: z.string(),
   notes: z.string().nullable().optional(),
+  archivedAt: z.string().nullable(),
   version: z.number(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -416,6 +424,9 @@ export const SearchResultDtoSchema = z.object({
   tags: z.array(z.string()),
   updatedAt: z.string(),
   href: z.string(),
+  archivedAt: z.string().nullable(),
+  version: z.number().nullable(),
+  lifecycleLabel: z.string().nullable(),
 });
 
 export const SearchOutputSchema = z.object({
@@ -615,4 +626,20 @@ export const CampaignContextOutputSchema = z.object({
   authorityWarnings: z.array(z.record(z.string(), z.unknown())),
   authorityWarningsTruncated: z.boolean(),
   truncatedSections: z.array(z.string()),
+});
+
+// -------------------------------------------------------------
+// Lifecycle Outputs (ADR 0008)
+// -------------------------------------------------------------
+export const LifecycleResultOutputSchema = z.object({
+  entityType: z.enum(["WORK_ITEM", "CANON_ENTRY", "ASSET", "WEBSITE", "CONTENT_ITEM", "CONTACT"]),
+  id: z.string(),
+  archivedAt: z.string().nullable(),
+  version: z.number(),
+  changed: z.boolean(),
+});
+
+export const BulkLifecycleResultOutputSchema = z.object({
+  results: z.array(LifecycleResultOutputSchema),
+  changedCount: z.number(),
 });
