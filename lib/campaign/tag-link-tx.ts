@@ -210,6 +210,8 @@ export async function linkEntitiesTx(options: {
       `${input.to.entityType} entity ${input.to.entityId} not found.`,
     );
   }
+  await assertRefEditableTx(tx, input.from.entityType, input.from.entityId);
+  await assertRefEditableTx(tx, input.to.entityType, input.to.entityId);
   const existing = await tx.entityRelation.findUnique({
     where: {
       fromEntityType_fromEntityId_toEntityType_toEntityId_relationType: {

@@ -37,7 +37,12 @@ type Tx = Prisma.TransactionClient;
 export type GuardMode = "share" | "update";
 
 export type LifecycleErrorCode =
-  "NOT_FOUND" | "VERSION_CONFLICT" | "ARCHIVED_LOCKED" | "ASSET_UPLOAD_OPEN" | "GUARD_MISSING";
+  | "NOT_FOUND"
+  | "VERSION_CONFLICT"
+  | "RETIRED_ID"
+  | "ARCHIVED_LOCKED"
+  | "ASSET_UPLOAD_OPEN"
+  | "GUARD_MISSING";
 
 export class LifecycleError extends Error {
   constructor(
@@ -267,6 +272,23 @@ export async function assertEntityEditableTx(
   }
 }
 
+export async function assertIdAvailableTx(
+  tx: Tx,
+  entityType: "ASSET" | "WORK_ITEM",
+  entityId: string,
+) {
+  await acquireLifecycleGuard(tx, "share");
+  const retired = await tx.deletionMarker.findUnique({
+    where: { entityType_entityId: { entityType, entityId } },
+    select: { id: true },
+  });
+  if (retired)
+    throw new LifecycleError(
+      "RETIRED_ID",
+      "This ID was permanently retired. Choose a different ID.",
+    );
+}
+
 /**
  * Lifecycle-aware variant for polymorphic endpoints. Memories and Decisions do
  * not use archivedAt and are unaffected.
@@ -364,10 +386,11 @@ export async function applyLifecycleChangeTx(
   };
 }
 
-function mapLifecycleError(error: unknown): ServiceResult<never> | null {
+export function mapLifecycleError(error: unknown): ServiceResult<never> | null {
   if (error instanceof LifecycleError) {
     if (error.code === "NOT_FOUND") return fail("NOT_FOUND", error.message);
     if (error.code === "VERSION_CONFLICT") return fail("VERSION_CONFLICT", error.message);
+    if (error.code === "RETIRED_ID") return fail("ALREADY_EXISTS", error.message);
     if (error.code === "ARCHIVED_LOCKED") return fail("LIFECYCLE_BLOCKED", error.message);
     if (error.code === "ASSET_UPLOAD_OPEN") return fail("LIFECYCLE_BLOCKED", error.message);
     return fail("CONFIGURATION_ERROR", error.message);

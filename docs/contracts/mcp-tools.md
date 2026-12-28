@@ -112,6 +112,8 @@ All tool arguments use strict Zod validation. Unknown fields are rejected.
 
 All three return `{ entityType, id, archivedAt, version, changed }` (Memory returns `{ memory, changed, conflictingActiveMemoryId? }`), write exactly one `Activity` row per real transition, and return `changed: false` for an idempotent repeat at the same version. A stale version is `VERSION_CONFLICT`; an archived record that receives an ordinary edit gets `LIFECYCLE_BLOCKED`.
 
+Tag attachment and new relationships to archived records return `LIFECYCLE_BLOCKED`, including links created while remembering or superseding Memory. Failed links roll back the Memory mutation. Creating a work item or asset with a permanently retired ID returns `ALREADY_EXISTS`.
+
 **Permanent deletion is not available through MCP.** No tool previews, confirms, retries or performs it, and no MCP credential substitutes for the human Admin confirmation described in [ADR 0008](../adr/0008-human-only-permanent-deletion.md). Archived Canon is never authoritative in agent context, and the default Canon key lookup omits archived entries.
 
 ---

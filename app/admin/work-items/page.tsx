@@ -91,7 +91,14 @@ export default async function WorkItemsListPage(props: {
         ].map((f) => (
           <Link
             key={f.label}
-            href={f.value ? `/admin/work-items?status=${f.value}` : "/admin/work-items"}
+            href={{
+              pathname: "/admin/work-items",
+              query: {
+                scope,
+                ...(searchQuery ? { search: searchQuery } : {}),
+                ...(f.value ? { status: f.value } : {}),
+              },
+            }}
             className={`border px-3 py-1 font-bold ${
               statusFilter === f.value || (!statusFilter && !f.value)
                 ? "border-ink bg-ink text-cream"

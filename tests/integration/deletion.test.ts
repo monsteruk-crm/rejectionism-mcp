@@ -5,11 +5,14 @@ import {
   confirmDeletion,
   createDeletionPreview,
   createWorkItem,
+  createAsset,
   getDeletionOperation,
   suppressionKeyFor,
   getWorkItemById,
   listActivity,
 } from "@/lib/campaign";
+import { tagEntity } from "@/lib/campaign/tags";
+import { rememberMemory } from "@/lib/campaign/memories";
 import { getPrisma } from "@/lib/prisma";
 import { createHash } from "node:crypto";
 
@@ -334,7 +337,28 @@ describe("deletion review authority", () => {
       "CONFIRMATION_INVALID",
     );
 
+    if (adminPassword)
+      expect(
+        expectOk(await getDeletionOperation({ operationId: preview.operationId }, sessionA)).state,
+      ).toBe("INVALIDATED");
     expectOk(await getWorkItemById(target.id));
+  });
+
+  test("archived records reject public tags and memory links atomically", async () => {
+    const target = await createArchivedWorkItem("frozen");
+    const entity = { entityType: "WORK_ITEM", entityId: target.id };
+    expectFailCode(await tagEntity({ ...entity, tag: "frozen" }), "LIFECYCLE_BLOCKED");
+    expectFailCode(
+      await rememberMemory({
+        title: target.id,
+        content: target.id,
+        category: "REFERENCE",
+        relationships: [{ entity, relationType: "RELATES_TO" }],
+      }),
+      "LIFECYCLE_BLOCKED",
+    );
+    expect(await getPrisma().campaignMemory.count({ where: { title: target.id } })).toBe(0);
+    expect(await getPrisma().entityTag.count({ where: { entityId: target.id } })).toBe(0);
   });
 
   test("cancel marks the review cancelled and keeps the record", async () => {
@@ -380,6 +404,55 @@ describe("deletion review authority", () => {
 });
 
 describe("committed deletion", () => {
+  test.skipIf(!adminPassword)(
+    "removes external representation rows without provider cleanup and retires the asset ID",
+    async () => {
+      const input = {
+        id: runId + "-external",
+        name: runId,
+        kind: "test",
+        url: "https://example.com/image.png",
+      };
+      const asset = expectOk(await createAsset(input));
+      const archived = expectOk(
+        await archiveEntity({ entityType: "ASSET", id: asset.id, expectedVersion: asset.version }),
+      );
+      const preview = expectOk(
+        await createDeletionPreview(
+          {
+            targets: [
+              {
+                kind: "ENTITY",
+                entityType: "ASSET",
+                id: asset.id,
+                expectedVersion: archived.version,
+              },
+            ],
+          },
+          sessionA,
+        ),
+      );
+      expect(preview.canConfirm).toBe(true);
+      operationIds.push(preview.operationId);
+      const result = expectOk(
+        await confirmDeletion(
+          {
+            operationId: preview.operationId,
+            proof: preview.proof,
+            phrase: "DELETE",
+            password: adminPassword,
+            agreeToAllEffects: true,
+          },
+          sessionA,
+        ),
+      );
+      expect(result.pendingCleanup).toBe(0);
+      expect(
+        await getPrisma().assetRepresentation.count({ where: { legacyAssetId: asset.id } }),
+      ).toBe(0);
+      expectFailCode(await createAsset(input), "ALREADY_EXISTS");
+    },
+  );
   test.skipIf(adminPassword.length === 0)(
     "removes the record, retains Activity and a marker, and replays idempotently",
     async () => {
@@ -420,6 +493,10 @@ describe("committed deletion", () => {
 
       const gone = await getWorkItemById(target.id);
       expect(gone.ok).toBe(false);
+      expectFailCode(
+        await createWorkItem({ id: target.id, title: "Replacement", description: "" }),
+        "ALREADY_EXISTS",
+      );
 
       const prisma = getPrisma();
       const marker = await prisma.deletionMarker.findFirst({

@@ -756,7 +756,9 @@ async function buildDeletionPlanTx(
   // deployed website that serves one of these files must be resolved first.
   for (const entity of entities) {
     if (entity.entityType !== "ASSET") continue;
-    const repIds = files.filter((f) => f.assetId === entity.id).map((f) => f.representationId);
+    const repIds = [...files, ...externalFilePreviews]
+      .filter((f) => f.assetId === entity.id)
+      .map((f) => f.representationId);
     for (const representationId of repIds) {
       const contentRef = await tx.contentItem.findFirst({
         where: { publishedUrl: { contains: representationId } },
@@ -828,6 +830,9 @@ function planSnapshot(plan: DeletionPlan, targets: DeletionTarget[]) {
         revisionNumbers: [...e.revisionNumbers].sort((a, b) => a - b),
       }))
       .sort((a, b) => entityKey(a.entityType, a.id).localeCompare(entityKey(b.entityType, b.id))),
+    external: [...plan.externalFilePreviews].sort((a, b) =>
+      a.representationId.localeCompare(b.representationId),
+    ),
     files: [...plan.files]
       .map((f) => ({
         uploadFileId: f.uploadFileId,
@@ -1211,10 +1216,7 @@ export async function confirmDeletion(
             where: { id: locked.id },
             data: { state: "INVALIDATED", cancelledAt: new Date() },
           });
-          throw new DeletionError(
-            "CONFIRMATION_INVALID",
-            "The reviewed selection changed or a new blocker appeared. Nothing was deleted; start a fresh review.",
-          );
+          return null; // Commit INVALIDATED before reporting the rejected confirmation.
         }
 
         // 1. Remove only reviewed internal edges between selected records.
@@ -1273,7 +1275,7 @@ export async function confirmDeletion(
         // 5. Delete files before their parents, guarding on observed versions.
         const assetEntities = plan.entities.filter((e) => e.entityType === "ASSET");
         for (const entity of assetEntities) {
-          const repIds = plan.files
+          const repIds = [...plan.files, ...plan.externalFilePreviews]
             .filter((f) => f.assetId === entity.id)
             .map((f) => f.representationId);
           if (repIds.length > 0) {
@@ -1428,6 +1430,11 @@ export async function confirmDeletion(
       { isolationLevel: "ReadCommitted", maxWait: 15000, timeout: 60000 },
     );
 
+    if (result === null)
+      return fail(
+        "CONFIRMATION_INVALID",
+        "The reviewed selection changed or a new blocker appeared. Nothing was deleted. Start a fresh review.",
+      );
     return ok(result);
   } catch (error) {
     if (error instanceof DeletionError) {

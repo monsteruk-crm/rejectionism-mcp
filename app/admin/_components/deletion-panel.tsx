@@ -46,6 +46,7 @@ export function DeletionPanel({
     null as ActionResult<DeletionPreviewDto> | null,
   );
 
+  const [dismissed, setDismissed] = useState<DeletionPreviewDto | null>(null);
   if (!available) {
     return (
       <section aria-labelledby="deletion-heading" className="border-2 border-ink/30 bg-paper p-6">
@@ -63,9 +64,10 @@ export function DeletionPanel({
     );
   }
 
-  if (previewState?.ok) {
+  if (previewState?.ok && previewState.data !== dismissed) {
     return (
       <DeletionReview
+        onDismiss={() => setDismissed(previewState.data)}
         preview={previewState.data}
         recordLabel={recordLabel}
         returnHref={returnHref}
@@ -117,10 +119,12 @@ export function DeletionPanel({
 }
 
 function DeletionReview({
+  onDismiss,
   preview,
   recordLabel,
   returnHref,
 }: {
+  onDismiss: () => void;
   preview: DeletionPreviewDto;
   recordLabel: string;
   returnHref: string;
@@ -306,22 +310,32 @@ function DeletionReview({
         ) : null}
       </form>
 
-      <form action={cancelAction} className="border-t border-ink/20 pt-3">
-        <input type="hidden" name="operationId" value={preview.operationId} />
+      {!preview.operationId ? (
         <button
-          type="submit"
-          autoFocus
-          disabled={cancelPending}
-          className="border-2 border-ink bg-paper px-4 py-2 font-heading text-xs font-bold uppercase tracking-wide hover:bg-cream disabled:opacity-50"
+          type="button"
+          onClick={onDismiss}
+          className="border-2 border-ink bg-paper px-4 py-2 font-heading text-xs font-bold uppercase"
         >
-          {cancelPending ? "Cancelling…" : "Cancel review (recommended)"}
+          Dismiss review
         </button>
-        {cancelState && !cancelState.ok ? (
-          <p role="alert" className="mt-2 font-sans text-xs font-bold text-rejection-red">
-            {cancelState.error}
-          </p>
-        ) : null}
-      </form>
+      ) : (
+        <form action={cancelAction} className="border-t border-ink/20 pt-3">
+          <input type="hidden" name="operationId" value={preview.operationId} />
+          <button
+            type="submit"
+            autoFocus
+            disabled={cancelPending}
+            className="border-2 border-ink bg-paper px-4 py-2 font-heading text-xs font-bold uppercase tracking-wide hover:bg-cream disabled:opacity-50"
+          >
+            {cancelPending ? "Cancelling…" : "Cancel review (recommended)"}
+          </button>
+          {cancelState && !cancelState.ok ? (
+            <p role="alert" className="mt-2 font-sans text-xs font-bold text-rejection-red">
+              {cancelState.error}
+            </p>
+          ) : null}
+        </form>
+      )}
     </section>
   );
 }

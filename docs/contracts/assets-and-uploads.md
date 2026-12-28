@@ -154,6 +154,7 @@ fail on asset pages while every other route keeps working.
 Updated: 2026-12-27.
 
 - **Archive** sets `Asset.archivedAt` (nullable) and increments `version` once. It is refused with `LIFECYCLE_BLOCKED` while a contributor upload link or an internal upload session targeting the asset or any of its revisions is `OPEN` and unexpired (`ASSET_UPLOAD_OPEN`). Archiving never reopens or extends a request.
+- Confirmed whole-asset deletion removes reviewed external representation rows before their revisions. It leaves external resources untouched and retires the asset ID.
 - **Archived assets are frozen.** New revisions, new or changed representations, primary/vector changes, tag attachment and new relationships all return `LIFECYCLE_BLOCKED`. Reads, private-file retrieval with an Admin session, unlink/untag and Activity stay available. `asset-backfill.ts` skips archived assets, and `prisma/seed.ts` skips archived or suppressed seed rows.
 - **Scope on reads.** `campaign_list_assets` and the Admin asset list accept `scope: "current" | "archived" | "all"` (default `current`), applied before counts, ordering and pagination. `campaign_get_asset` and `/admin/assets/<id>` remain readable for an archived asset.
 - **Permanent deletion is human-only.** Whole archived assets with no private files are eligible for review. A private file blocks the entire operation. MCP, public routes and upload tokens cannot authorize deletion.

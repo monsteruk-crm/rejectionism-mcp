@@ -1,4 +1,5 @@
 import "server-only";
+import { acquireLifecycleGuard, mapLifecycleError } from "./lifecycle";
 import { Prisma } from "@/app/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import { ok, fail, handleServiceError, ServiceResult } from "./results";
@@ -185,6 +186,7 @@ export async function rememberMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         if (normalizedKey !== null) {
           const owner = await tx.campaignMemory.findFirst({
             where: { key: normalizedKey },
@@ -287,7 +289,7 @@ export async function rememberMemory(
           continue;
         }
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail(
@@ -346,6 +348,7 @@ export async function updateMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const existing = await loadMemoryOrThrowNull(tx, input.id);
         if (!existing) throw new Error("NOT_FOUND");
         if (existing.version !== input.expectedVersion) {
@@ -484,7 +487,7 @@ export async function updateMemory(
         if (error.code === "P2002") continue;
         if (error.code === "P2034") continue;
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail(
@@ -529,6 +532,7 @@ export async function archiveMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const existing = await loadMemoryOrThrowNull(tx, input.id);
         if (!existing) throw new Error("NOT_FOUND");
         if (existing.status === "SUPERSEDED") throw new Error("SUPERSEDED");
@@ -579,7 +583,7 @@ export async function archiveMemory(
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === "P2034") continue;
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail("VERSION_CONFLICT", "Memory archive could not converge.");
@@ -611,6 +615,7 @@ export async function restoreMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const existing = await loadMemoryOrThrowNull(tx, input.id);
         if (!existing) throw new Error("NOT_FOUND");
 
@@ -733,7 +738,7 @@ export async function restoreMemory(
           );
         }
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail("VERSION_CONFLICT", "Memory restore could not converge.");
@@ -767,6 +772,7 @@ export async function supersedeMemory(
     try {
       const prisma = getPrisma();
       const result = await prisma.$transaction(async (tx) => {
+        await acquireLifecycleGuard(tx, "share");
         const predecessor = await loadMemoryOrThrowNull(tx, input.supersedesId);
         if (!predecessor) throw new Error("NOT_FOUND");
         if (predecessor.status !== "ACTIVE" && predecessor.status !== "ARCHIVED") {
@@ -999,7 +1005,7 @@ export async function supersedeMemory(
         if (error.code === "P2002") continue;
         if (error.code === "P2034") continue;
       }
-      return handleServiceError(error);
+      return mapLifecycleError(error) ?? handleServiceError(error);
     }
   }
   return fail("VERSION_CONFLICT", "Supersede could not converge after repeated contention.");

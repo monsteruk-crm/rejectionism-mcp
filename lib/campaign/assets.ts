@@ -10,7 +10,7 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
-import { acquireLifecycleGuard } from "./lifecycle";
+import { acquireLifecycleGuard, assertIdAvailableTx, mapLifecycleError } from "./lifecycle";
 import { scopeFilter } from "./scope";
 import { isExternalHttpUrl } from "./external-url";
 import { getTrustedOrigin } from "../auth/origin";
@@ -111,6 +111,7 @@ export async function createAsset(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      if (input.id) await assertIdAvailableTx(tx, "ASSET", input.id);
       const created = await tx.asset.create({
         data: {
           ...(input.id ? { id: input.id } : {}),
@@ -168,7 +169,7 @@ export async function createAsset(
 
     return ok(mapAssetToDto(result));
   } catch (error) {
-    return handleServiceError(error);
+    return mapLifecycleError(error) ?? handleServiceError(error);
   }
 }
 

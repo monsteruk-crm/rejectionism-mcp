@@ -40,6 +40,7 @@ Updated: 2026-12-28.
   - One `scope: current | archived | all` contract (default current) for the six lists, Canon key lookups and global search, applied before counts, ordering and pagination; dashboard, pickers, context packs and search exclude archived rows in current scope. Archived Canon is non-authoritative and cannot influence agent context.
   - Reserved Canon keys and Website domains stay reserved while archived (`ALREADY_EXISTS` with the archived ID and a Restore link). Seed and legacy backfill skip archived and marker-suppressed identities.
   - Admin deletion uses a session-bound review, exact phrase, fresh password and a transaction followed by a session-scoped result page. Private files block deletion. Pending object retries refuse provider access. MCP exposes no deletion tool.
+  - Local review checks on 2026-12-28 passed against disposable PostgreSQL 18 (112 integration tests). Chrome on the local development server verified scoped filters and dismissal of a blocked review. External-only deletion removes representation rows without provider calls. Stale confirmations persist invalidation. No deployed verification is implied.
   - Whole-record deletion covers the six registers and eligible standalone archived Memory. **Selective representation removal inside a retained asset is not implemented** and returns an explicit blocker.
   - **Migration prerequisite:** apply `20261227130000_lifecycle_archive_and_deletion` before serving a build that selects `archivedAt` or the deletion tables.
 

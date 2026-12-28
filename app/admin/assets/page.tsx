@@ -109,6 +109,8 @@ export default async function AssetsListPage(props: {
       <div className="space-y-3 border-2 border-ink bg-paper p-4 font-heading text-xs uppercase">
         {/* Text Search Form */}
         <form method="GET" className="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="scope" value={scope} />
+          {tagsFilter && <input type="hidden" name="tags" value={tagsFilter.join(",")} />}
           {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
           {storageTypeFilter && (
             <input type="hidden" name="storageType" value={storageTypeFilter} />
@@ -134,7 +136,7 @@ export default async function AssetsListPage(props: {
           </button>
           {(searchFilter || statusFilter || storageTypeFilter || kindFilter || tagsFilter) && (
             <Link
-              href="/admin/assets"
+              href={`/admin/assets?scope=${scope}`}
               className="border border-ink/30 bg-cream px-3 py-1.5 font-bold text-ink hover:border-ink"
             >
               Reset
@@ -155,7 +157,8 @@ export default async function AssetsListPage(props: {
               { label: "Approved", value: "APPROVED" },
               { label: "Superseded", value: "SUPERSEDED" },
             ].map((f) => {
-              const params = new URLSearchParams();
+              const params = new URLSearchParams({ scope });
+              if (tagsFilter) params.set("tags", tagsFilter.join(","));
               if (searchFilter) params.set("search", searchFilter);
               if (storageTypeFilter) params.set("storageType", storageTypeFilter);
               if (kindFilter) params.set("kind", kindFilter);
@@ -188,7 +191,8 @@ export default async function AssetsListPage(props: {
               { label: "Blob Files", value: "BLOB" },
               { label: "External URL", value: "EXTERNAL_URL" },
             ].map((f) => {
-              const params = new URLSearchParams();
+              const params = new URLSearchParams({ scope });
+              if (tagsFilter) params.set("tags", tagsFilter.join(","));
               if (searchFilter) params.set("search", searchFilter);
               if (statusFilter) params.set("status", statusFilter);
               if (kindFilter) params.set("kind", kindFilter);

@@ -9,7 +9,7 @@ import {
   MutationSource,
 } from "./schemas";
 import { createActivityTx } from "./activity";
-import { acquireLifecycleGuard } from "./lifecycle";
+import { acquireLifecycleGuard, assertIdAvailableTx, mapLifecycleError } from "./lifecycle";
 import { scopeFilter } from "./scope";
 import { Prisma } from "@/app/generated/prisma/client";
 
@@ -115,6 +115,7 @@ export async function createWorkItem(
   try {
     const prisma = getPrisma();
     const result = await prisma.$transaction(async (tx) => {
+      if (input.id) await assertIdAvailableTx(tx, "WORK_ITEM", input.id);
       const created = await tx.workItem.create({
         data: {
           ...(input.id ? { id: input.id } : {}),
@@ -148,7 +149,7 @@ export async function createWorkItem(
 
     return ok(mapToDto(result));
   } catch (error) {
-    return handleServiceError(error);
+    return mapLifecycleError(error) ?? handleServiceError(error);
   }
 }
 
