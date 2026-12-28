@@ -3,7 +3,6 @@ import {
   TEST_TARGET_MARKER_TABLE,
   assertDisposableTestTarget,
   computeDatabaseFingerprint,
-  evaluateTargetIdentity,
   generateMarkerToken,
   inspectDatabaseIdentity,
   normalizeDatabaseUrl,
@@ -14,7 +13,6 @@ type Marker = { version: number; targetClass: string; token: string };
 type Identity = { database: string; currentSchema: string; schema?: string; marker: Marker | null };
 
 const DISPOSABLE_TOKEN = "a".repeat(64);
-const OTHER_TOKEN = "b".repeat(64);
 
 function marker(overrides: Partial<Marker> = {}): Marker {
   return {
@@ -35,25 +33,10 @@ function fakeIdentity(overrides: Partial<Identity> = {}): Identity {
   };
 }
 
-function createFakeConnect({
-  test,
-  operational,
-  failTest = false,
-  failOperational = false,
-  operationalUrl,
-}: {
-  test?: Identity;
-  operational?: Identity;
-  failTest?: boolean;
-  failOperational?: boolean;
-  operationalUrl?: string;
-}) {
-  return async (url: string) => {
-    const isOperational = operationalUrl
-      ? url === operationalUrl
-      : url.includes("operational.example");
-    const identity = isOperational ? operational : test;
-    const shouldFail = isOperational ? failOperational : failTest;
+function createFakeConnect({ test, failTest = false }: { test?: Identity; failTest?: boolean }) {
+  return async () => {
+    const identity = test;
+    const shouldFail = failTest;
     return {
       query: async (sql: string) => {
         if (shouldFail) throw new Error("connection failed");
@@ -88,7 +71,6 @@ function createFakeConnect({
 }
 
 const TEST_URL = "postgresql://u1:p1@test.example:5432/campaignos_test?schema=public";
-const OP_URL = "postgresql://u2:p2@operational.example:5432/campaignos?schema=public";
 const ACK_ENV = { CAMPAIGNOS_TEST_DISPOSABLE: "1" };
 
 describe("URL helpers", () => {
@@ -166,101 +148,13 @@ describe("inspectDatabaseIdentity", () => {
   });
 });
 
-describe("evaluateTargetIdentity", () => {
-  it("proves isolation when the disposable marker exists and operational is unmarked", () => {
-    const result = evaluateTargetIdentity({
-      testIdentity: fakeIdentity(),
-      operationalIdentity: fakeIdentity({ database: "campaignos_operational", marker: null }),
-    });
-    expect(result).toEqual({ proven: true, mode: "marker" });
-  });
-
-  it("rejects same target when both connections see the same marker token (alias)", () => {
-    expect(() =>
-      evaluateTargetIdentity({
-        testIdentity: fakeIdentity({ database: "campaignos" }),
-        operationalIdentity: fakeIdentity({
-          database: "alias_name",
-          marker: marker({ token: DISPOSABLE_TOKEN }),
-        }),
-      }),
-    ).toThrow(/same database and schema as the operational/);
-  });
-
-  it("rejects missing test marker", () => {
-    expect(() =>
-      evaluateTargetIdentity({
-        testIdentity: fakeIdentity({ marker: null }),
-        operationalIdentity: fakeIdentity({ database: "ops", marker: null }),
-      }),
-    ).toThrow(/disposable target marker is missing/);
-  });
-
-  it("rejects malformed or non-disposable markers", () => {
-    expect(() =>
-      evaluateTargetIdentity({
-        testIdentity: fakeIdentity({ marker: marker({ version: 2 }) }),
-        operationalIdentity: fakeIdentity({ database: "ops", marker: null }),
-      }),
-    ).toThrow(/unsupported target marker version/);
-
-    expect(() =>
-      evaluateTargetIdentity({
-        testIdentity: fakeIdentity({ marker: marker({ targetClass: "production" }) }),
-        operationalIdentity: fakeIdentity({ database: "ops", marker: null }),
-      }),
-    ).toThrow(/not disposable/);
-
-    expect(() =>
-      evaluateTargetIdentity({
-        testIdentity: fakeIdentity({ marker: marker({ token: "short" }) }),
-        operationalIdentity: fakeIdentity({ database: "ops", marker: null }),
-      }),
-    ).toThrow(/malformed/);
-  });
-
-  it("rejects a malformed operational marker fail-closed", () => {
-    expect(() =>
-      evaluateTargetIdentity({
-        testIdentity: fakeIdentity(),
-        operationalIdentity: fakeIdentity({
-          database: "campaignos_operational",
-          marker: marker({ token: "malformed" }),
-        }),
-      }),
-    ).toThrow(/Operational target identity is not proven/);
-  });
-
-  it("treats different marker tokens as distinct even with identical database/schema names", () => {
-    const result = evaluateTargetIdentity({
-      testIdentity: fakeIdentity({ database: "postgres", schema: "public" }),
-      operationalIdentity: fakeIdentity({
-        database: "postgres",
-        schema: "public",
-        marker: marker({ token: OTHER_TOKEN }),
-      }),
-    });
-    expect(result.proven).toBe(true);
-  });
-
-  it("rejects when operational identity is missing", () => {
-    expect(() =>
-      evaluateTargetIdentity({
-        testIdentity: fakeIdentity(),
-        operationalIdentity: undefined,
-      }),
-    ).toThrow(/operational target identity was not read/);
-  });
-});
-
 describe("assertDisposableTestTarget", () => {
-  it("passes for a proven disposable, distinct target with acknowledgement", async () => {
+  it("passes for a marked disposable target with acknowledgement", async () => {
     const result = await assertDisposableTestTarget({
       testDatabaseUrl: TEST_URL,
-      operationalDatabaseUrl: OP_URL,
+
       connect: createFakeConnect({
         test: fakeIdentity({ database: "campaignos_test" }),
-        operational: fakeIdentity({ database: "campaignos", marker: null }),
       }),
       env: ACK_ENV,
     });
@@ -272,107 +166,51 @@ describe("assertDisposableTestTarget", () => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: TEST_URL,
-        operationalDatabaseUrl: OP_URL,
+
         connect: createFakeConnect({
           test: fakeIdentity({ database: "campaignos_test" }),
-          operational: fakeIdentity({ database: "campaignos", marker: null }),
         }),
         env: {},
       }),
     ).rejects.toThrow(/CAMPAIGNOS_TEST_DISPOSABLE=1 is required/);
   });
 
-  it("requires an operational URL to prove distinction", async () => {
+  it("requires the shared database variable", async () => {
+    await expect(assertDisposableTestTarget({ testDatabaseUrl: "", env: ACK_ENV })).rejects.toThrow(
+      /MCP_PRISMA_DATABASE_URL/,
+    );
+  });
+
+  it("rejects an invalid disposable marker", async () => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: TEST_URL,
-        operationalDatabaseUrl: undefined,
-        connect: createFakeConnect({ test: fakeIdentity() }),
-        env: ACK_ENV,
-      }),
-    ).rejects.toThrow(/MCP_PRISMA_DATABASE_URL is required/);
-  });
-
-  it("rejects credential-routed endpoints that reach the same target (same marker)", async () => {
-    // Same db.prisma.io:5432/db/postgres?schema=public shape, different raw credentials.
-    const routedTest =
-      "postgresql://token_test:secret_test@db.prisma.io:5432/postgres?schema=public";
-    const routedOperational =
-      "postgresql://token_prod:secret_prod@db.prisma.io:5432/postgres?schema=public";
-
-    expect(normalizeDatabaseUrl(routedTest).normalizedString).toBe(
-      normalizeDatabaseUrl(routedOperational).normalizedString,
-    );
-
-    await expect(
-      assertDisposableTestTarget({
-        testDatabaseUrl: routedTest,
-        operationalDatabaseUrl: routedOperational,
         connect: createFakeConnect({
-          test: fakeIdentity({ database: "postgres", marker: marker() }),
-          operational: fakeIdentity({ database: "postgres", marker: marker() }),
+          test: fakeIdentity({ marker: marker({ targetClass: "other" }) }),
         }),
         env: ACK_ENV,
       }),
-    ).rejects.toThrow(/same database and schema as the operational/);
-  });
-
-  it("allows credential-routed endpoints that reach distinct targets (different markers)", async () => {
-    const routedTest =
-      "postgresql://token_test:secret_test@db.prisma.io:5432/postgres?schema=public";
-    const routedOperational =
-      "postgresql://token_prod:secret_prod@db.prisma.io:5432/postgres?schema=public";
-
-    const result = await assertDisposableTestTarget({
-      testDatabaseUrl: routedTest,
-      operationalDatabaseUrl: routedOperational,
-      connect: createFakeConnect({
-        test: fakeIdentity({ database: "postgres", marker: marker() }),
-        operational: fakeIdentity({ database: "postgres", marker: marker({ token: OTHER_TOKEN }) }),
-        operationalUrl: routedOperational,
-      }),
-      env: ACK_ENV,
-    });
-    expect(result.identity.proven).toBe(true);
-  });
-
-  it("detects pooled/direct endpoints pointing at the same target via marker", async () => {
-    const pooled = "postgresql://u:p@pooler.example:6543/campaignos_test?schema=public";
-    const direct = "postgresql://u:p@direct.example:5432/campaignos_test?schema=public";
-
-    await expect(
-      assertDisposableTestTarget({
-        testDatabaseUrl: pooled,
-        operationalDatabaseUrl: direct,
-        connect: createFakeConnect({
-          test: fakeIdentity({ database: "campaignos_test" }),
-          operational: fakeIdentity({ database: "campaignos_test" }),
-          operationalUrl: direct,
-        }),
-        env: ACK_ENV,
-      }),
-    ).rejects.toThrow(/same database and schema as the operational/);
+    ).rejects.toThrow(/marker is not disposable/);
   });
 
   it("rejects when the test target has no marker", async () => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: TEST_URL,
-        operationalDatabaseUrl: OP_URL,
+
         connect: createFakeConnect({
           test: fakeIdentity({ marker: null }),
-          operational: fakeIdentity({ database: "ops", marker: null }),
         }),
         env: ACK_ENV,
       }),
-    ).rejects.toThrow(/disposable target marker is missing/);
+    ).rejects.toThrow(/target marker is missing/);
   });
 
   it.each(["test_schema", "public&schema=other"])("rejects unsafe schema %s", async (schema) => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: TEST_URL.replace("public", schema),
-        operationalDatabaseUrl: OP_URL,
+
         connect: createFakeConnect({}),
         env: ACK_ENV,
       }),
@@ -383,10 +221,9 @@ describe("assertDisposableTestTarget", () => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: TEST_URL,
-        operationalDatabaseUrl: OP_URL,
+
         connect: createFakeConnect({
           test: fakeIdentity({ currentSchema: "other" }),
-          operational: fakeIdentity({ marker: null }),
         }),
         env: ACK_ENV,
       }),
@@ -397,35 +234,20 @@ describe("assertDisposableTestTarget", () => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: "not-a-url",
-        operationalDatabaseUrl: OP_URL,
+
         connect: createFakeConnect({ test: fakeIdentity() }),
         env: ACK_ENV,
       }),
     ).rejects.toThrow(/Failed to parse database URL/);
   });
 
-  it("rejects when the operational target cannot be probed", async () => {
-    await expect(
-      assertDisposableTestTarget({
-        testDatabaseUrl: TEST_URL,
-        operationalDatabaseUrl: OP_URL,
-        connect: createFakeConnect({
-          test: fakeIdentity({ database: "campaignos_test" }),
-          failOperational: true,
-        }),
-        env: ACK_ENV,
-      }),
-    ).rejects.toThrow(/could not read the operational target identity/);
-  });
-
   it("rejects when the test target cannot be probed", async () => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: TEST_URL,
-        operationalDatabaseUrl: OP_URL,
+
         connect: createFakeConnect({
           failTest: true,
-          operational: fakeIdentity({ database: "campaignos", marker: null }),
         }),
         env: ACK_ENV,
       }),
@@ -439,7 +261,7 @@ describe("assertDisposableTestTarget", () => {
     try {
       await assertDisposableTestTarget({
         testDatabaseUrl: url,
-        operationalDatabaseUrl: OP_URL,
+
         connect: createFakeConnect({ failTest: true }),
         env: ACK_ENV,
       });
@@ -454,11 +276,10 @@ describe("assertDisposableTestTarget", () => {
     const expected = computeDatabaseFingerprint(TEST_URL);
     const connect = createFakeConnect({
       test: fakeIdentity({ database: "campaignos_test" }),
-      operational: fakeIdentity({ database: "campaignos", marker: null }),
     });
     const result = await assertDisposableTestTarget({
       testDatabaseUrl: TEST_URL,
-      operationalDatabaseUrl: OP_URL,
+
       connect,
       env: ACK_ENV,
       expectedFingerprint: expected,
@@ -468,7 +289,7 @@ describe("assertDisposableTestTarget", () => {
     await expect(
       assertDisposableTestTarget({
         testDatabaseUrl: TEST_URL,
-        operationalDatabaseUrl: OP_URL,
+
         connect,
         env: ACK_ENV,
         expectedFingerprint: "0".repeat(64),
@@ -499,8 +320,9 @@ describe("writeDisposableMarker", () => {
         return [{ database: "campaignos_test", current_schema: "public" }];
       }
       if (sql.includes("to_regclass")) {
-        return [{ marker_present: true }];
+        return [{ marker_present: storedToken !== null }];
       }
+      if (sql.includes("NOT EXISTS")) return [{ empty: true }];
       if (sql.includes("marker_version")) {
         return [
           {
@@ -520,6 +342,19 @@ describe("writeDisposableMarker", () => {
 
     await writeDisposableMarker({ query, schema: "public" });
     expect(storedToken).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("refuses to mark an unmarked database with existing objects before any writes", async () => {
+    const query = async (sql: string) => {
+      if (sql.includes("current_database"))
+        return [{ database: "existing", current_schema: "public" }];
+      if (sql.includes("to_regclass")) return [{ marker_present: false }];
+      if (sql.includes("NOT EXISTS")) return [{ empty: false }];
+      throw new Error("Unexpected write");
+    };
+    await expect(writeDisposableMarker({ query, schema: "public" })).rejects.toThrow(
+      /fresh database/,
+    );
   });
 
   it("rejects malformed tokens", async () => {

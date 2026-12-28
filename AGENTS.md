@@ -30,7 +30,7 @@ Use pnpm 8.15.7. Prisma 7 requires Node.js 20.19+, 22.12+, or 24+; Node 22.21.1 
 - `pnpm type-check` runs TypeScript in strict, no-emit mode.
 - `pnpm lint` checks the repository with ESLint and Next.js Core Web Vitals rules.
 - `pnpm test` runs the unit test suite with Vitest.
-- `pnpm test:integration` runs integration tests against a disposable PostgreSQL database (`TEST_MCP_PRISMA_DATABASE_URL`).
+- `pnpm test:integration` runs integration tests against a disposable PostgreSQL database (`MCP_PRISMA_DATABASE_URL` in the test environment).
 - `pnpm test:client -- http://localhost:3000` connects to a running server, lists tools, and executes smoke checks. Always pass the target origin explicitly.
 
 ## Coding Style & Naming Conventions

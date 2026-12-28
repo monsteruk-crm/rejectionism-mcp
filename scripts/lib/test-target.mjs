@@ -4,25 +4,9 @@ import pg from "pg";
 /**
  * Fail-closed test-target identity guard.
  *
- * URL normalization (host/port/database/schema) is NOT proof of isolation:
- * credential-routed managed PostgreSQL (for example `db.prisma.io`), DNS
- * aliases, proxies, tunneled ports and pooled/direct endpoints can present the
- * same URL shape while reaching different — or the same — physical databases.
- *
- * Target identity is therefore proven server-side with an application-owned
- * marker table in a dedicated schema outside the Prisma migration target. The guard reads
- * the marker on both the test target and the operational target (read-only):
- *
- * - the test target must carry a valid `disposable` marker (missing or
- *   malformed marker aborts);
- * - the operational target must be reachable and its marker (if any) read;
- * - if both expose the same marker token, they are the same target and the
- *   run aborts (covers aliases, pooled/direct endpoints, and credential-routed
- *   URLs whose normalized form is identical);
- * - an unreadable operational target or an ambiguous server identity aborts.
- *
- * A successful connection proves only that a connection works. It never proves
- * the target's identity; only the marker comparison does.
+ * A valid marker in the dedicated guard schema identifies a database
+ * provisioned for disposable integration tests. URL shape is useful for
+ * operator checks only.
  *
  * Credentials, raw URLs and marker tokens are never returned in errors or
  * printed to logs.
@@ -171,45 +155,6 @@ function assertValidMarker(marker, label) {
 }
 
 /**
- * Applies the fail-closed marker identity rules to two server-side identities.
- * Throws on any missing, malformed, ambiguous or equal target; returns
- * `{ proven: true, mode: "marker" }` on success.
- */
-export function evaluateTargetIdentity({ testIdentity, operationalIdentity }) {
-  if (!testIdentity) {
-    throw new Error("Test target identity is not proven: no server identity was read.");
-  }
-  if (!testIdentity.marker) {
-    throw new Error("Test target identity is not proven: the disposable target marker is missing.");
-  }
-  assertValidMarker(testIdentity.marker, "Test target");
-
-  if (!operationalIdentity) {
-    throw new Error(
-      "Test target isolation is not proven: the operational target identity was not read.",
-    );
-  }
-
-  if (operationalIdentity.marker) {
-    // Validate before comparing so a malformed operational marker cannot be
-    // treated as evidence of a distinct target.
-    assertValidMarker(operationalIdentity.marker, "Operational target");
-    if (operationalIdentity.marker.token === testIdentity.marker.token) {
-      throw new Error(
-        "TEST_MCP_PRISMA_DATABASE_URL resolves to the same database and schema as the operational MCP_PRISMA_DATABASE_URL target. Test operations aborted to protect operational data.",
-      );
-    }
-  }
-
-  // The marker is the identity proof: two connections to the same physical
-  // database and schema always read the same marker row (or both fail); a
-  // different token, or a missing marker on an unmarked operational target,
-  // proves the targets are distinct even when both report the same default
-  // database/schema names (for example credential-routed Prisma Postgres).
-  return { proven: true, mode: "marker" };
-}
-
-/**
  * Strip Prisma's schema parameter before probing the actual pg search path.
  * The marker table is always qualified with the dedicated guard schema.
  */
@@ -247,14 +192,11 @@ async function readIdentityWithConnection(url, schema, connect) {
 
 /**
  * Verifies, fail-closed, that the test database target is disposable and
- * distinct from the operational target.
- *
- * Both identities are read server-side; credentials and raw URLs never appear
+ * explicitly marked on the server. Credentials and raw URLs never appear
  * in returned values or error messages. `connect` is injectable for unit tests.
  *
  * @param {object} options
  * @param {string} options.testDatabaseUrl
- * @param {string | undefined} [options.operationalDatabaseUrl]
  * @param {boolean} [options.requireDisposableAck]
  * @param {string | undefined} [options.expectedFingerprint]
  * @param {(url: string) => Promise<{ query: (sql: string, params?: unknown[]) => Promise<any[]>, close?: () => Promise<void> }>} [options.connect]
@@ -262,23 +204,16 @@ async function readIdentityWithConnection(url, schema, connect) {
  */
 export async function assertDisposableTestTarget({
   testDatabaseUrl,
-  operationalDatabaseUrl = undefined,
   requireDisposableAck = true,
   expectedFingerprint = undefined,
   connect = defaultConnect,
   env = process.env,
 }) {
   if (!testDatabaseUrl) {
-    throw new Error("TEST_MCP_PRISMA_DATABASE_URL must identify a disposable PostgreSQL database.");
-  }
-  if (!operationalDatabaseUrl) {
-    throw new Error(
-      "MCP_PRISMA_DATABASE_URL is required to prove the test target is distinct from the operational target.",
-    );
+    throw new Error("MCP_PRISMA_DATABASE_URL must identify a disposable PostgreSQL database.");
   }
 
   const testNorm = validateHarnessUrl(testDatabaseUrl);
-  const operationalNorm = validateHarnessUrl(operationalDatabaseUrl);
   const testFingerprint = computeDatabaseFingerprint(testDatabaseUrl);
 
   if (requireDisposableAck) {
@@ -305,28 +240,15 @@ export async function assertDisposableTestTarget({
     );
   }
 
-  let operationalIdentity;
-  try {
-    operationalIdentity = await readIdentityWithConnection(
-      operationalDatabaseUrl,
-      operationalNorm.schema,
-      connect,
-    );
-  } catch {
-    throw new Error(
-      "Test target isolation is not proven: could not read the operational target identity.",
-    );
+  if (testIdentity.currentSchema !== "public") {
+    throw new Error("The application requires public as the active schema.");
   }
-
-  if (testIdentity.currentSchema !== "public" || operationalIdentity.currentSchema !== "public") {
-    throw new Error("The application requires public as the active schema on both targets.");
-  }
-  const identity = evaluateTargetIdentity({ testIdentity, operationalIdentity });
+  assertValidMarker(testIdentity.marker, "Test target");
 
   return {
     normalized: testNorm,
     fingerprint: testFingerprint,
-    identity,
+    identity: { proven: true, mode: "marker" },
   };
 }
 
@@ -343,6 +265,27 @@ export async function writeDisposableMarker({ query, schema, token = generateMar
   if (!MARKER_TOKEN_PATTERN.test(token)) {
     throw new Error("Marker token must be a 64-character lowercase hex string.");
   }
+
+  const existing = await inspectDatabaseIdentity({ query, schema });
+  if (existing.currentSchema !== "public") throw new Error("Expected public as the active schema.");
+  if (existing.marker) {
+    assertValidMarker(existing.marker, "Test target");
+    return { markerPresent: true };
+  }
+
+  // Only initialise freshly provisioned databases. Check for relations in
+  // every user schema so an application in a different schema is also protected.
+  const [state] = await query(`
+    SELECT NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_class c
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+        AND n.nspname NOT LIKE 'pg_toast%'
+        AND n.nspname NOT LIKE 'pg_temp_%'
+        AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+    ) AS empty
+  `);
+  if (state?.empty !== true) throw new Error("Marker setup requires a fresh database.");
 
   const tableRef = markerTableReference();
   await query("CREATE SCHEMA IF NOT EXISTS campaignos_guard");

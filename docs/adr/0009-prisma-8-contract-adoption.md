@@ -210,44 +210,13 @@ Next.js-owned `.env.development.local` / `.env.production.local` files are
 never read by the CLI or standalone scripts; Next.js development may load its
 own files as documented. `.env.local` remains the canonical local source for
 CLI and scripts; secrets are not duplicated into `.env` or documentation, are
-not committed, and are never printed or hashed into logs. Test variables
-(`TEST_MCP_PRISMA_DATABASE_URL`, `CAMPAIGNOS_TEST_*`) stay separate from
-operational variables (`MCP_PRISMA_DATABASE_URL`, `CAMPAIGNOS_*`).
+not committed, and are never printed or hashed into logs. Each environment uses the same `MCP_PRISMA_DATABASE_URL` key with its own database URL.
 `tests/unit/script-environment.test.ts` covers precedence, explicit files,
 production isolation and missing-file behavior.
 
 ### 7. Operational/test target identity and isolation
 
-URL-shape normalization is retained only as a non-secret shape fingerprint
-(for legacy `--confirm-target` and expected-fingerprint checks); it is not
-treated as proof of physical target identity. The fail-closed identity guard in
-`scripts/lib/test-target.mjs` works as follows:
-
-- `scripts/mark-test-target.mjs --confirm-disposable` (with
-  `CAMPAIGNOS_TEST_DISPOSABLE=1` and `TEST_MCP_PRISMA_DATABASE_URL`) creates a
-  single-row marker table `campaignos_guard.campaignos_test_target_marker`
-  outside the migration schema and inserts a random non-secret 64-hex token.
-  Creating the marker is a database write and is only permitted on an
-  explicitly authorized disposable target; it is never run against shared or
-  operational databases.
-- The guard opens read-only connections to both the test and operational URLs,
-  reads server-side identity (`current_database()`, configured schema) and the
-  marker row (if present) from `campaignos_guard`. Both connections must use `public` as the active application schema. Connection success is
-  reported separately from proven identity.
-- The test target must expose a valid `disposable` marker; missing, malformed
-  or non-disposable markers abort. The operational probe must succeed; failure
-  aborts. If both connections read the same marker token, they are the same
-  physical target (aliases, pooled/direct endpoints, credential-routed managed
-  URLs) and the run aborts. A different token, or an unmarked operational
-  schema, proves distinct targets even when database/schema names match.
-- `CAMPAIGNOS_TEST_DISPOSABLE=1` remains required for write suites; it is never
-  set merely to bypass the guard.
-- Errors never include credentials, raw URLs or marker tokens.
-- Limitations are documented in the local-development runbook: the mechanism
-  proves marker-level identity (database-scoped), requires the marker role to be
-  able to read the table on both connections, requires operational
-  reachability to prove distinction, and does not itself prove that a database
-  has no other shared usage outside CampaignOS.
+The integration harness accepts one database URL through `MCP_PRISMA_DATABASE_URL`. Deployment scopes and the explicit local test environment select their own databases. Integration tests require both `CAMPAIGNOS_TEST_DISPOSABLE=1` and a valid server-side marker in `campaignos_guard`, outside Prisma’s migration schema. The marker installer only initializes fresh databases and can reuse an existing valid marker. The harness probes only the configured test target, so it does not need an operational credential. The [local development runbook](../runbooks/local-development.md#target-identity-and-isolation) documents setup and limitations.
 
 ### 8. Rollback and halt strategy
 

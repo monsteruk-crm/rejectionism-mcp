@@ -14,9 +14,6 @@ Follow these procedures after automated test suites (`pnpm test` and `pnpm test:
    # Operational PostgreSQL database
    MCP_PRISMA_DATABASE_URL="postgresql://user:pass@host:5432/dbname"
 
-   # Disposable test PostgreSQL database (must differ from operational)
-   TEST_MCP_PRISMA_DATABASE_URL="postgresql://user:pass@host:5432/test_dbname"
-
    # High-entropy credential (32–256 chars, [A-Za-z0-9_-])
    CAMPAIGNOS_PASSWORD="example-shared-secret-must-be-32-chars-long-minimum"
 
@@ -418,7 +415,7 @@ Prerequisites: a schema-compatible target that has migration `20261227130000_lif
 - [ ] `pnpm db:validate` — Prisma schema is valid.
 - [ ] `pnpm type-check` — Strict TypeScript compilation passes with 0 errors.
 - [ ] `pnpm test` — All unit tests pass.
-- [ ] `pnpm test:integration` — Integration tests pass against disposable PostgreSQL (`TEST_MCP_PRISMA_DATABASE_URL`).
+- [ ] `pnpm test:integration` — Integration tests pass against disposable PostgreSQL ([disposable database setup](local-development.md#target-identity-and-isolation)).
 - [ ] `pnpm test:client -- http://localhost:3000 --path=/api/mcp` and `... --path=/mcp` — discovery returns 59 tools on each path and the selected read/detail invocations pass (SKIPs recorded separately).
 - [ ] Browser Acceptance Scenarios 1–7, the A1–A6 asset format script, and the End-to-End Walkthrough complete without errors.
 - [ ] Archive/Restore and the human-only deletion flow in section 7 complete on fresh synthetic fixtures only, with recorded IDs, versions, before/after counts, retained Activity and cleanup outcomes.

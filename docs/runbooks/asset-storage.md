@@ -19,9 +19,6 @@ REJECTIONISM_BLOB_READ_WRITE_TOKEN=vercel_blob_rw_xxxxxxxxxxxx
 # PostgreSQL connection string for Prisma
 MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaignos
 
-# Disposable database URL for integration testing (must differ from operational URL)
-TEST_MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaignos_test
-
 # Admin session & MCP Bearer secret (32-256 characters)
 CAMPAIGNOS_PASSWORD=generate-a-long-random-credential
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { logServerError } from "@/lib/server-error-log";
 import { getBlobToken } from "@/lib/storage/blob-config";
 import { createHash } from "node:crypto";
 import { getPrisma } from "@/lib/prisma";
@@ -76,6 +77,10 @@ export async function checkReadiness(): Promise<ReadinessReport> {
   const blobConfigured = Boolean(getBlobToken());
 
   if (!dbUrl) {
+    logServerError("database_check_failed", undefined, {
+      operation: "readiness",
+      code: "CONFIGURATION_ERROR",
+    });
     return {
       ok: false,
       database: {
@@ -153,7 +158,8 @@ export async function checkReadiness(): Promise<ReadinessReport> {
       `;
       const appliedNames = new Set(migrationRows.map((r) => r.migration_name));
       migrationsApplied = BASELINE_MIGRATIONS.every((name) => appliedNames.has(name));
-    } catch {
+    } catch (error) {
+      logServerError("database_check_failed", error, { operation: "readiness_migrations" });
       // If _prisma_migrations table doesn't exist or query fails
       migrationsApplied = false;
     }
@@ -182,7 +188,8 @@ export async function checkReadiness(): Promise<ReadinessReport> {
       },
       blob: { configured: blobConfigured },
     };
-  } catch {
+  } catch (error) {
+    logServerError("database_check_failed", error, { operation: "readiness" });
     return {
       ok: false,
       database: {

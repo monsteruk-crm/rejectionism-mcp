@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { logServerError } from "@/lib/server-error-log";
 
 export type ServiceErrorCode =
   | "VALIDATION_ERROR"
@@ -62,15 +63,17 @@ export function handleServiceError(error: unknown): ServiceResult<never> {
     return handleZodError(error);
   }
 
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
 
   if (
     message.includes("MCP_PRISMA_DATABASE_URL") ||
     message.includes("connect") ||
     message.includes("Can't reach database")
   ) {
+    logServerError("service_error", error, { code: "DATABASE_UNAVAILABLE" });
     return fail("DATABASE_UNAVAILABLE", "The database is currently unreachable.");
   }
 
+  logServerError("service_error", error, { code: "INTERNAL_ERROR" });
   return fail("INTERNAL_ERROR", "An unexpected error occurred processing the request.");
 }

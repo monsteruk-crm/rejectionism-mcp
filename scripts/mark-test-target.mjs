@@ -29,26 +29,30 @@ async function main() {
     return;
   }
 
-  const testDatabaseUrl = process.env.TEST_MCP_PRISMA_DATABASE_URL;
+  const testDatabaseUrl = process.env.MCP_PRISMA_DATABASE_URL;
   if (!testDatabaseUrl) {
-    console.error("TEST_MCP_PRISMA_DATABASE_URL must identify the disposable test database.");
+    console.error("MCP_PRISMA_DATABASE_URL must identify the disposable test database.");
     process.exitCode = 1;
     return;
   }
 
   try {
-    const normalized = validateHarnessUrl(testDatabaseUrl);
-    if (testDatabaseUrl === process.env.MCP_PRISMA_DATABASE_URL) {
-      throw new Error("Operational target.");
-    }
+    const { schema } = validateHarnessUrl(testDatabaseUrl);
     await withPgQuery(testDatabaseUrl, async (query) => {
-      const [row] = await query("SELECT current_schema() AS active");
-      if (row?.active !== normalized.schema) throw new Error("Unexpected schema.");
-      await writeDisposableMarker({ query, schema: normalized.schema });
+      await query("BEGIN");
+      try {
+        await writeDisposableMarker({ query, schema });
+        await query("COMMIT");
+      } catch (error) {
+        await query("ROLLBACK");
+        throw error;
+      }
     });
     console.log(`Disposable test target marker is present in campaignos_guard.`);
   } catch {
-    console.error("Marker setup failed. Verify the disposable URL, public schema and permissions.");
+    console.error(
+      "Marker setup failed. Use a fresh disposable database with public as the active schema and permissions to create the marker.",
+    );
     process.exitCode = 1;
   }
 }

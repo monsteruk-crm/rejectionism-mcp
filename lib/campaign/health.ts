@@ -1,5 +1,6 @@
 import "server-only";
 import { getPrisma } from "@/lib/prisma";
+import { logServerError } from "@/lib/server-error-log";
 
 /**
  * Shared health/connectivity service. Both the public /api/health route and
@@ -40,7 +41,8 @@ export async function getHealthStatus(): Promise<HealthCheckResult> {
   try {
     const connected = await runConnectivityQuery();
     return { status: connected ? "ok" : "degraded" };
-  } catch {
+  } catch (error) {
+    logServerError("database_check_failed", error, { operation: "health" });
     return { status: "degraded" };
   }
 }
@@ -50,7 +52,8 @@ export async function pingDatabase(): Promise<DatabasePingResult> {
   try {
     const connected = await runConnectivityQuery();
     return { ok: connected, latencyMs: Math.round(performance.now() - startedAt) };
-  } catch {
+  } catch (error) {
+    logServerError("database_check_failed", error, { operation: "ping" });
     return { ok: false, latencyMs: Math.round(performance.now() - startedAt) };
   }
 }

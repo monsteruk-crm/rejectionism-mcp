@@ -2,13 +2,11 @@ import "./lib/environment.mjs";
 import { spawnSync } from "node:child_process";
 import { assertDisposableTestTarget } from "./lib/test-target.mjs";
 
-const testDatabaseUrl = process.env.TEST_MCP_PRISMA_DATABASE_URL;
-const operationalDatabaseUrl = process.env.MCP_PRISMA_DATABASE_URL;
+const testDatabaseUrl = process.env.MCP_PRISMA_DATABASE_URL;
 
 try {
   await assertDisposableTestTarget({
     testDatabaseUrl,
-    operationalDatabaseUrl,
   });
 } catch (err) {
   console.error(
@@ -19,7 +17,9 @@ try {
 
 const environment = {
   ...process.env,
-  MCP_PRISMA_DATABASE_URL: testDatabaseUrl,
+  // Integration fixtures require only PostgreSQL. Keep provider access disabled.
+  REJECTIONISM_BLOB_READ_WRITE_TOKEN: "",
+  BLOB_READ_WRITE_TOKEN: "",
 };
 
 function run(command, args) {

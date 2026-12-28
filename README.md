@@ -53,11 +53,6 @@ Configure the following five environment variables:
 # PostgreSQL connection string for Prisma pg adapter
 MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaignos
 
-# Disposable PostgreSQL database URL for integration tests (must differ from operational URL)
-# The integration guard proves target identity with an application marker in the
-# test database (see the local development runbook and ADR 0009).
-TEST_MCP_PRISMA_DATABASE_URL=postgresql://user:password@localhost:5432/campaignos_test
-
 # Shared credential: admin login password and MCP Bearer token (32-256 characters)
 CAMPAIGNOS_PASSWORD=generate-a-long-random-credential
 
@@ -80,7 +75,7 @@ CAMPAIGNOS_BASE_URL=http://localhost:3000
 4. development/test default: `.env.local`, then `.env`
 5. production (`NODE_ENV=production`): no default files — only inherited process environment variables and an explicit file are used
 
-Inherited environment variables always win, and `.env.local` beats `.env`. Next.js development may additionally load its own `.env.development.local`; the CLI and standalone scripts never read that file. Do not duplicate secrets across files, commit `.env*` files, or print secret values. `TEST_MCP_PRISMA_DATABASE_URL` and `CAMPAIGNOS_TEST_*` variables are separate from operational variables (`MCP_PRISMA_DATABASE_URL`, `CAMPAIGNOS_*`).
+Inherited environment variables always win, and `.env.local` beats `.env`. Next.js development may additionally load its own `.env.development.local`; the CLI and standalone scripts never read that file. Do not duplicate secrets across files, commit `.env*` files, or print secret values. Use `MCP_PRISMA_DATABASE_URL` in each environment with that environment’s own database URL. See the [disposable database setup](docs/runbooks/local-development.md#target-identity-and-isolation) for integration tests.
 
 ---
 

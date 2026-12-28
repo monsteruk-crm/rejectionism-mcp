@@ -9,7 +9,7 @@ Use pnpm 8.15.7 and a Prisma-compatible Node release: **20.19+**, **22.12+**, or
    cp .env.example .env.local
    ```
 2. Set `MCP_PRISMA_DATABASE_URL` to your local or development PostgreSQL database (named `MCP_PRISMA_DATABASE_URL` because Vercel reserves `DATABASE_URL`).
-3. Set `TEST_MCP_PRISMA_DATABASE_URL` to a disposable PostgreSQL database for integration tests.
+3. For integration tests, create a separate ignored `.env.integration` file with `MCP_PRISMA_DATABASE_URL` set to a disposable database.
 4. Set `CAMPAIGNOS_PASSWORD` to a generated 32–256 character credential (allowed: letters, digits, `-`, `_`). It is the admin login password and the MCP Bearer token.
 5. Set `REJECTIONISM_BLOB_READ_WRITE_TOKEN` to your private Vercel Blob store token.
 6. `CAMPAIGNOS_BASE_URL` defaults to `http://localhost:3000` in development. Missing or invalid configuration fails closed (ADR 0003).
@@ -39,7 +39,7 @@ Node scripts (the Prisma CLI config, seed/backfill/cleanup CLIs, test runners) l
 Inherited environment variables always win (`override: false`), and `.env.local` beats `.env`. Next.js development may itself load `.env.development.local`; the CLI and standalone scripts never read that file, so keep database and credential overrides in `.env.local` only. Do not duplicate secrets across files, commit `.env*` files, or print/hash secret values into logs.
 
 - **Development / CLI / scripts:** put variables in `.env.local`; it works without manual exports.
-- **Integration tests:** use separate `TEST_MCP_PRISMA_DATABASE_URL` and `CAMPAIGNOS_TEST_*` variables; never reuse operational values.
+- **Integration tests:** use the same `MCP_PRISMA_DATABASE_URL` key in the separate test environment.
 - **CI:** provide variables through the CI environment (inherited variables win) or an explicit `--env-file`.
 - **Production:** configure variables in the hosting platform (Vercel Project Settings); production ignores local `.env*` files unless a file is passed explicitly.
 
@@ -125,14 +125,13 @@ pnpm test
 # Run tests in watch mode
 pnpm test:watch
 
-# One-time on an authorized disposable test database: write the disposable target marker.
-CAMPAIGNOS_TEST_DISPOSABLE=1 TEST_MCP_PRISMA_DATABASE_URL=postgresql://... \
-  node scripts/mark-test-target.mjs --confirm-disposable
+# One-time setup on a newly provisioned disposable database
+env -u MCP_PRISMA_DATABASE_URL CAMPAIGNOS_TEST_DISPOSABLE=1 \
+  node scripts/mark-test-target.mjs --env-file=.env.integration --confirm-disposable
 
-# Apply migrations and seed data, then run integration tests. TEST_MCP_PRISMA_DATABASE_URL
-# must be a disposable PostgreSQL database and must differ from MCP_PRISMA_DATABASE_URL.
-# The guard proves identity via the server-side marker (see Target Identity below).
-CAMPAIGNOS_TEST_DISPOSABLE=1 TEST_MCP_PRISMA_DATABASE_URL=postgresql://... pnpm test:integration
+# Apply migrations, seed fixtures, and run integration tests
+env -u MCP_PRISMA_DATABASE_URL CAMPAIGNOS_TEST_DISPOSABLE=1 \
+  pnpm test:integration --env-file=.env.integration
 
 # Run MCP protocol suite (tool discovery + echo parity on both paths)
 pnpm test:mcp -- --origin=http://localhost:3000
@@ -153,37 +152,15 @@ pnpm test:client -- http://localhost:3000 --test-writes --disposable-database
 
 The default smoke command is a release gate: tool registration, `echo`, database connectivity, and required campaign reads must succeed with the documented structured response shape. It exits nonzero for degraded results. Write mode creates a uniquely identified work item, requires the disposable-database acknowledgement, and must never target persistent operational data.
 
-The integration harness refuses to run without `CAMPAIGNOS_TEST_DISPOSABLE=1` and `TEST_MCP_PRISMA_DATABASE_URL`, and fails closed unless target identity is proven by the marker described below. It does not reset or drop the target. Tests remove run-specific records, while deterministic seed fixtures remain for subsequent idempotent runs.
+The integration harness refuses to run without `CAMPAIGNOS_TEST_DISPOSABLE=1` and `MCP_PRISMA_DATABASE_URL`, and fails closed unless target identity is proven by the marker described below. It does not reset or drop the target. Tests remove run-specific records, while deterministic seed fixtures remain for subsequent idempotent runs.
 
 ### Target Identity and Isolation
 
-URL normalization (host, port, database, schema) is only a non-secret _shape_ fingerprint — it is not proof of a physical target. Credential-routed Prisma Postgres URLs (for example `db.prisma.io:5432`) can have identical shapes while reaching different databases, and aliases, proxies, tunneled ports or pooled/direct endpoints can reach the same database under different URLs.
+Use a dedicated disposable database and put its URL in `MCP_PRISMA_DATABASE_URL` in `.env.integration`. The commands above clear any inherited value for that key because the shell takes precedence over the selected file. You can also inject the disposable URL directly through your test environment.
 
-`scripts/lib/test-target.mjs` proves identity server-side with an application-controlled marker table, `campaignos_guard.campaignos_test_target_marker`. Both URLs must use `public` as the active application schema. Use separate databases. Marker creation requires schema creation privileges and leaves `public` empty for the first migration (avoiding P3005).
+The marker command checks the active `public` schema and refuses to initialize an unmarked database that already contains application relations. It creates a marker in `campaignos_guard` for an explicitly authorized fresh database. The first migration can still run against an empty `public` schema. An existing valid marker can be reused. Provision a fresh target if an older test database is unmarked.
 
-1. On an **explicitly authorized disposable target only**, create the single marker row:
-   ```bash
-   CAMPAIGNOS_TEST_DISPOSABLE=1 TEST_MCP_PRISMA_DATABASE_URL=postgresql://... \
-     node scripts/mark-test-target.mjs --confirm-disposable
-   ```
-   This is a database write. The script requires both the env acknowledgement and `--confirm-disposable`, and never prints URLs or tokens.
-2. Before an integration run the guard opens read-only connections to both the test and operational URLs, reads `current_database()`, `current_schema()` and the marker row (if present), and validates both server identities. A successful connection is treated only as "connection works"; it never proves target identity by itself.
-3. The run aborts if:
-   - `CAMPAIGNOS_TEST_DISPOSABLE=1` is missing;
-   - the test target has no marker, or the marker is malformed or not `disposable`;
-   - the operational target cannot be read (the guard requires a read-only probe of `MCP_PRISMA_DATABASE_URL`);
-   - both connections see the same marker token (same physical database/schema, including aliases, pooled/direct endpoints and credential-routed URLs with identical shapes).
-4. Distinct marker tokens or an unmarked operational database prove distinct targets even when both databases use the same default database/schema names. Errors never contain credentials, raw URLs or marker tokens.
-
-**Remaining limitations.** The marker proves database-scoped identity for the role used by each URL; it assumes that role can read the marker table when present (a permission error fails closed). It requires the operational target to be reachable to prove distinction. It cannot prove that a database is free of other shared usage outside CampaignOS. Never write a marker to a shared, deployed or operational database without explicit authorization; if a disposable target cannot be marked safely, integration tests remain blocked.
-
-### Integration Harness Behavior
-
-`scripts/test-integration.mjs` is self-configuring — no shell exports required:
-
-- It resolves both targets through the shared environment policy (canonical `.env.local`, inherited variables win): `TEST_MCP_PRISMA_DATABASE_URL` (disposable test database) and `MCP_PRISMA_DATABASE_URL` (operational target used only for the read-only identity probe). Stale variables for other database names in the shell cannot defeat the check.
-- It verifies the marker-based target identity, then runs, in order: `pnpm db:deploy` (apply migrations), `pnpm db:backfill-assets` (idempotent legacy backfill), `pnpm db:seed`, then the Vitest integration suites. Child processes receive `MCP_PRISMA_DATABASE_URL` set to the test target.
-- `vitest.integration.config.ts` runs test files sequentially (they share one database), with 240s per-test/hook timeouts for remote-database latency.
+The harness requires the disposable acknowledgement and validates the marker over a read-only connection. It aborts for a missing or malformed marker, an unreachable target, or a conflicting schema. It then uses the same URL to run migrations, backfill, seed, and the integration suite. Keep the marker out of operational databases and any clones that will become operational. The marker reflects how the database was provisioned.
 
 ### Server-Only Script Convention
 
